@@ -19714,6 +19714,7 @@ const TOAST_I18N_EN = {
   '🔄 Import des activités…':'🔄 Importing activities…',
   '⚠️ Impossible de sauver la préférence':'⚠️ Could not save preference',
   '✓ Joueur accepté dans la team':'✓ Player accepted into team',
+  '✓ Ce joueur est déjà dans la team':'✓ This player is already in the team',
   '🏠 Land achetée ! Taxe 10% prélevée':'🏠 Land bought! 10% tax taken',
   '⚠️ Land déjà prise':'⚠️ Land already taken',
   '⚠️ Land introuvable':'⚠️ Land not found',
@@ -25015,6 +25016,20 @@ function askTeamChoice(opts){
 
 async function handleJoinRequest(requestId,playerId,teamId,accept){
   var targetTeamId=teamId;
+  // Demande restée affichée alors que le RP est déjà entré dans cette team (ou son extension) : on la ferme, sans frais.
+  if(accept){
+    var {data:_mine}=await supabaseClient.from('team_members').select('team_id').eq('player_id',playerId).maybeSingle();
+    if(_mine){
+      var {data:_mt}=await supabaseClient.from('teams').select('parent_team_id').eq('id',_mine.team_id).maybeSingle();
+      if(_mine.team_id===teamId||(_mt&&_mt.parent_team_id===teamId)){
+        await supabaseClient.from('team_join_requests').update({status:'accepted'}).eq('id',requestId);
+        showToast('✓ Ce joueur est déjà dans la team');
+        loadJoinRequests(teamId);
+        renderTeams();
+        return;
+      }
+    }
+  }
   if(accept){
     var {data:teamData}=await supabaseClient.from('teams').select('name,extra_slots').eq('id',teamId).single();
     var cap=teamData?getTeamCapacity(teamData):TEAM_BASE_SLOTS;
