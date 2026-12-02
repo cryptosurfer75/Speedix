@@ -59,6 +59,8 @@
  "Flash : jouable seulement dans les 24 premières heures.": "Flash: can only be played in the first 24 hours.",
  "Choisis le RP adverse à bloquer.": "Pick the opposing RP to lock.",
  "Ce RP ne peut pas être bloqué.": "This RP can't be locked.",
+ "Ce RP a joué Power : il est protégé de Prison.": "This RP played Power: protected from Prison.",
+ "protégé par Power": "protected by Power",
  "Tu ne peux pas bloquer le seul RP de l'équipe adverse.": "You can't lock the only RP of the opposing team.",
  "Bientôt disponible": "Coming soon",
  "Erreur, réessaie.": "Error, please try again.",
