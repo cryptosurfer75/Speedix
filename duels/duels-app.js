@@ -263,7 +263,7 @@
     var ours = (m.side === 'att' && d.attacker_team === S.team_id) || (m.side === 'def' && d.defender_team === S.team_id);
     return ours ? '<button class="dz-kick" title="' + dzT('Retirer du duel') + '" data-kick="' + d.id + ':' + m.player_id + '" data-name="' + esc(m.username) + '">✕</button>' : '';
   }
-  function memberLine(m, d) { return '<div class="dz-mblock"><div class="dz-mrow"><span' + (m.premium ? ' style="color:var(--gold)"' : '') + '>' + esc(m.username) + (m.premium ? '<span title="Premium" style="margin-left:.15rem;font-size:.7rem;line-height:1;display:inline-block">★</span>' : '') + (m.role === 'launcher' ? ' 🗡️' : m.role === 'holder' ? ' 🛡️' : '') + '</span><b' + (d && isFrozen(d, m) ? ' class="dz-frozen"' : '') + '>' + fmt(m.pts) + '</b>' + kickBtn(m, d) + '</div>' + (d ? bandsFor(d, m) : '') + '</div>'; }
+  function memberLine(m, d) { return '<div class="dz-mblock"><div class="dz-mrow"><span' + (m.premium ? ' style="color:var(--gold)"' : '') + '>' + esc(m.username) + (m.premium ? '<span title="Premium" style="margin-left:.15rem;font-size:.7rem;line-height:1;display:inline-block">★</span>' : '') + (m.role === 'launcher' ? ' 🗡️' : m.role === 'holder' ? ' 🛡️' : '') + kickBtn(m, d) + '</span><b' + (d && isFrozen(d, m) ? ' class="dz-frozen"' : '') + '>' + fmt(m.pts) + '</b></div>' + (d ? bandsFor(d, m) : '') + '</div>'; }
 
   function duelCard(d) {
     var ph = phaseOf(d), L = d.loss || {}, R0 = ph === 'done' ? (d.result || {}) : {}, att = L.att != null ? L.att : R0.att != null ? R0.att : sidePts(d, 'att'), def = L.def != null ? L.def : R0.def != null ? R0.def : sidePts(d, 'def'), tot = Math.max(1, att + def);
