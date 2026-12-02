@@ -29,7 +29,7 @@
   REASONS.cartes_off = dzT('Les cartes ne sont pas encore ouvertes.'); REASONS.carte_introuvable = dzT('Cette carte n\'est plus dans ton stock.');
   REASONS.carte_deja_jouee_par_toi = dzT('Tu as déjà joué une carte dans ce duel.'); REASONS.carte_deja_jouee_equipe = dzT('Ton équipe a déjà joué cette carte dans ce duel.');
   REASONS.chronos_deja_jouee = dzT('Chronos a déjà été jouée dans ce duel.'); REASONS.flash_hors_delai = dzT('Flash : jouable seulement dans les 24 premières heures.');
-  REASONS.cible_requise = dzT('Choisis le RP adverse à bloquer.'); REASONS.cible_invalide = dzT('Ce RP ne peut pas être bloqué.'); REASONS.ne_peut_pas_retirer = dzT('Tu ne peux retirer ni le lanceur ni l\'attaqué.'); REASONS.rp_a_des_points = dzT('Ce RP a déjà marqué des points : tu ne peux plus le retirer.'); REASONS.cible_protegee_power = dzT('Ce RP a joué Power : il est protégé de Prison.'); REASONS.cible_seule = dzT('Tu ne peux pas bloquer le seul RP de l\'équipe adverse.');
+  REASONS.cible_requise = dzT('Choisis le RP adverse à bloquer.'); REASONS.cible_invalide = dzT('Ce RP ne peut pas être bloqué.'); REASONS.prisonnier_bloque = dzT('Tu es en Prison : tu ne peux rien jouer pendant 24 h.'); REASONS.ne_peut_pas_retirer = dzT('Tu ne peux retirer ni le lanceur ni l\'attaqué.'); REASONS.rp_a_des_points = dzT('Ce RP a déjà marqué des points : tu ne peux plus le retirer.'); REASONS.cible_protegee_power = dzT('Ce RP a joué Power : il est protégé de Prison.'); REASONS.cible_seule = dzT('Tu ne peux pas bloquer le seul RP de l\'équipe adverse.');
   function toast(msg, bad) {
     var d = document.createElement('div'); d.className = 'dz-toast' + (bad ? ' bad' : ''); d.textContent = msg; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3800);
   }

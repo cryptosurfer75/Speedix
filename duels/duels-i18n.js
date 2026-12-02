@@ -62,6 +62,7 @@
  "Ce RP a joué Power : il est protégé de Prison.": "This RP played Power: protected from Prison.",
  "protégé par Power": "protected by Power",
  "Retirer du duel": "Remove from duel",
+ "Tu es en Prison : tu ne peux rien jouer pendant 24 h.": "You are in Prison: you can't play anything for 24 h.",
  "Retirer {n} du duel ?": "Remove {n} from the duel?",
  "Tu ne peux retirer ni le lanceur ni l'attaqué.": "You can't remove the launcher or the challenged RP.",
  "Ce RP a déjà marqué des points : tu ne peux plus le retirer.": "This RP has already scored: you can't remove them anymore.",
