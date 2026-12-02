@@ -29,7 +29,7 @@
   REASONS.cartes_off = dzT('Les cartes ne sont pas encore ouvertes.'); REASONS.carte_introuvable = dzT('Cette carte n\'est plus dans ton stock.');
   REASONS.carte_deja_jouee_par_toi = dzT('Tu as déjà joué une carte dans ce duel.'); REASONS.carte_deja_jouee_equipe = dzT('Ton équipe a déjà joué cette carte dans ce duel.');
   REASONS.chronos_deja_jouee = dzT('Chronos a déjà été jouée dans ce duel.'); REASONS.flash_hors_delai = dzT('Flash : jouable seulement dans les 24 premières heures.');
-  REASONS.cible_requise = dzT('Choisis le RP adverse à bloquer.'); REASONS.cible_invalide = dzT('Ce RP ne peut pas être bloqué.'); REASONS.cible_protegee_power = dzT('Ce RP a joué Power : il est protégé de Prison.'); REASONS.cible_seule = dzT('Tu ne peux pas bloquer le seul RP de l\'équipe adverse.');
+  REASONS.cible_requise = dzT('Choisis le RP adverse à bloquer.'); REASONS.cible_invalide = dzT('Ce RP ne peut pas être bloqué.'); REASONS.ne_peut_pas_retirer = dzT('Tu ne peux retirer ni le lanceur ni l\'attaqué.'); REASONS.rp_a_des_points = dzT('Ce RP a déjà marqué des points : tu ne peux plus le retirer.'); REASONS.cible_protegee_power = dzT('Ce RP a joué Power : il est protégé de Prison.'); REASONS.cible_seule = dzT('Tu ne peux pas bloquer le seul RP de l\'équipe adverse.');
   function toast(msg, bad) {
     var d = document.createElement('div'); d.className = 'dz-toast' + (bad ? ' bad' : ''); d.textContent = msg; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3800);
   }
@@ -256,7 +256,14 @@
     return out;
   }
   function isFrozen(d, m) { return (d.plays || []).some(function (p) { return p.card === 'prison' && p.target === m.player_id && Date.parse(p.until) > now(); }); }
-  function memberLine(m, d) { return '<div class="dz-mblock"><div class="dz-mrow"><span' + (m.premium ? ' style="color:var(--gold)"' : '') + '>' + esc(m.username) + (m.premium ? '<span title="Premium" style="margin-left:.15rem;font-size:.7rem;line-height:1;display:inline-block">★</span>' : '') + (m.role === 'launcher' ? ' 🗡️' : m.role === 'holder' ? ' 🛡️' : '') + '</span><b' + (d && isFrozen(d, m) ? ' class="dz-frozen"' : '') + '>' + fmt(m.pts) + '</b></div>' + (d ? bandsFor(d, m) : '') + '</div>'; }
+  // MIROIR de duel_captain_remove (base) : le capitaine peut retirer un renfort (helper) à 0 point, jamais le lanceur ni l'attaqué — garder synchro, NE PAS diverger
+  function kickBtn(m, d) {
+    if (!d || !S || !S.is_captain || m.role !== 'helper' || (m.pts || 0) > 0 || m.player_id === me()) return '';
+    if (d.status !== 'active' || phaseOf(d) !== 'fight') return '';
+    var ours = (m.side === 'att' && d.attacker_team === S.team_id) || (m.side === 'def' && d.defender_team === S.team_id);
+    return ours ? '<button class="dz-kick" title="' + dzT('Retirer du duel') + '" data-kick="' + d.id + ':' + m.player_id + '" data-name="' + esc(m.username) + '">✕</button>' : '';
+  }
+  function memberLine(m, d) { return '<div class="dz-mblock"><div class="dz-mrow"><span' + (m.premium ? ' style="color:var(--gold)"' : '') + '>' + esc(m.username) + (m.premium ? '<span title="Premium" style="margin-left:.15rem;font-size:.7rem;line-height:1;display:inline-block">★</span>' : '') + (m.role === 'launcher' ? ' 🗡️' : m.role === 'holder' ? ' 🛡️' : '') + '</span><b' + (d && isFrozen(d, m) ? ' class="dz-frozen"' : '') + '>' + fmt(m.pts) + '</b>' + kickBtn(m, d) + '</div>' + (d ? bandsFor(d, m) : '') + '</div>'; }
 
   function duelCard(d) {
     var ph = phaseOf(d), L = d.loss || {}, R0 = ph === 'done' ? (d.result || {}) : {}, att = L.att != null ? L.att : R0.att != null ? R0.att : sidePts(d, 'att'), def = L.def != null ? L.def : R0.def != null ? R0.def : sidePts(d, 'def'), tot = Math.max(1, att + def);
@@ -356,6 +363,7 @@
     if (b.dataset.cardGo) { playCard(+b.dataset.cardGo); return; }
     if (b.dataset.join) r = await supabaseClient.rpc('duel_join', { p_duel: +b.dataset.join });
     else if (b.dataset.leave) r = await supabaseClient.rpc('duel_leave', { p_duel: +b.dataset.leave });
+    else if (b.dataset.kick) { var kp = b.dataset.kick.split(':'); if (!confirm(dzT('Retirer {n} du duel ?', { n: b.dataset.name }))) return; r = await supabaseClient.rpc('duel_captain_remove', { p_duel: +kp[0], p_player: kp[1] }); }
     else if (b.dataset.joker) { askJoker(b.dataset.joker); return; }
     else if (b.dataset.confirmjoker) { var m2 = $('dz-modal'); if (m2) m2.remove(); r = await supabaseClient.rpc('duel_play_joker', { p_duel: +b.dataset.confirmjoker }); }
     else return;

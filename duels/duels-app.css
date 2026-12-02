@@ -272,3 +272,4 @@
 .dz-upg-why{color:#ff6fae;font-weight:700;font-size:14px;margin-top:10px;text-align:center}
 #dz-modal .dz-upgbox .dz-btn{font-family:'Bebas Neue',sans-serif;font-size:15px;font-weight:400;letter-spacing:1.5px;text-transform:uppercase;border-radius:10px;padding:10px 6px}
 #dz-modal .dz-upgbox .dz-btn:not(.green){background:transparent;color:#8a92a8;border:1.5px solid #8a92a8}
+.dz-kick{flex:none;margin-left:4px;width:20px;height:20px;padding:0;border-radius:50%;border:1px solid #5a2a3a;background:#0c0f1a;color:#ff6b8b;font-size:11px;line-height:1;cursor:pointer}
