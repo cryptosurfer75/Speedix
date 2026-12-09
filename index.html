@@ -7501,6 +7501,43 @@ const I18N = {
     'r5.mine.reg'               : '{n} / {m} inscrits',
     'r5.mine.registered'        : '✓ Inscrit',
     'r5.mine.join'              : 'JE M\'INSCRIS',
+    'bt.title'                  : 'Passe le témoin',
+    'bt.tagline'                : 'Un témoin, une file : enchaîne un maximum de km avec ta team !',
+    'bt.rule.queue'             : 'Inscris-toi <b>au moment où tu pars courir</b> : tu te places dans la file d\'attente de ta team.',
+    'bt.rule.pass'              : 'Le 1er de la file a le témoin. Dès qu\'il a couru <b>{km} km ou plus</b> (en une ou plusieurs courses), il le passe au suivant.',
+    'bt.rule.start'             : 'Ta course ne compte que si elle <b>démarre après</b> la réception du témoin.',
+    'bt.rule.score'             : 'Tous les km de tes courses <b>quand tu as le témoin</b> s\'ajoutent au score de ta team (12 km courus = +12 km).',
+    'bt.rule.again'             : 'Tu peux te réinscrire dès que ton tour est terminé, autant de fois que tu veux.',
+    'bt.rule.leave'             : 'Tu peux te désinscrire tant que tu n\'as couru aucun km.',
+    'bt.rule.risk'              : 'Attention : un inscrit qui ne court pas <b>bloque toute la file</b> !',
+    'bt.rule.reward'            : 'Si ta team valide le défi : <b>{rpc} RPC</b> + <b>{nyx} NYX</b> pour chaque RP qui a fait au moins un passage de témoin (5 km ou plus).',
+    'bt.rule.bonus'             : 'La team qui valide le défi avec le <b>plus de km cumulés</b> gagne en plus <b>+{rpc} RPC</b> et <b>+{nyx} NYX</b> par RP.',
+    'bt.rule.goal'              : 'Pour valider le défi, ta team doit réaliser au moins <b>{pct} %</b> de son effectif en passages de témoin.',
+    'bt.goal.todo'              : 'Passages de témoin : <b>{n} / {r}</b>. Encore <b>{k}</b> pour valider le défi !',
+    'bt.goal.ok'                : '✅ Défi validé : <b>{n} / {r}</b> passages de témoin. Continuez, chaque km compte !',
+    'bt.tile.km'                : 'Km de la team',
+    'bt.tile.relays'            : 'Passages',
+    'bt.mine.join'              : 'JE PARS COURIR',
+    'bt.mine.leave'             : 'ME DÉSINSCRIRE',
+    'bt.mine.locked'            : 'Tu as commencé ton tour : tu ne peux plus te désinscrire.',
+    'bt.mine.notstarted'        : 'Le défi n\'a pas encore commencé : reviens au départ !',
+    'bt.mine.ended'             : 'Le défi est terminé.',
+    'bt.mine.yourturn'          : 'C\'est ton tour ! Cours encore {km} km pour passer le témoin.',
+    'bt.holder'                 : 'Le témoin est chez <b>{name}</b>.',
+    'bt.holder.none'            : 'Personne n\'a le témoin : inscris-toi pour le prendre !',
+    'bt.queue.title'            : 'La file',
+    'bt.queue.empty'            : 'La file est vide. Sois le premier à partir !',
+    'bt.rank.empty'             : 'Aucune team n\'a encore pris le témoin.',
+    'bt.premium'                : 'Le classement des teams du relais est réservé au Premium.',
+    'bt.ok.join'                : '✅ Tu es dans la file !',
+    'bt.ok.leave'               : '✅ Tu es sorti de la file.',
+    'bt.err.already_queued'     : 'Tu es déjà dans la file.',
+    'bt.err.already_running'    : 'Tu as déjà couru : impossible de te désinscrire.',
+    'bt.err.not_queued'         : 'Tu n\'es pas dans la file.',
+    'bt.err.not_started'        : 'Le défi n\'a pas encore commencé.',
+    'bt.err.ended'              : 'Le défi est terminé.',
+    'bt.err.no_team'            : 'Tu dois être dans une team.',
+    'bt.err.generic'            : 'Action impossible, réessaie.',
     'r5.row.notreg'             : 'Pas inscrit',
     'r5.row.reg'                : 'Inscrit',
     'r5.mine.need'              : 'Encore <b style="color:var(--gold)">{k} RP</b> à inscrire et faire courir pour réussir le défi (60 % de la team).',
@@ -8298,6 +8335,43 @@ const I18N = {
     'r5.mine.reg'               : '{n} / {m} signed up',
     'r5.mine.registered'        : '✓ Signed up',
     'r5.mine.join'              : 'SIGN ME UP',
+    'bt.title'                  : 'Pass the baton',
+    'bt.tagline'                : 'One baton, one queue: chain as many km as possible with your team!',
+    'bt.rule.queue'             : 'Sign up <b>when you head out to run</b>: you join your team\'s queue.',
+    'bt.rule.pass'              : 'The first in the queue holds the baton. Once they have run <b>{km} km or more</b> (in one or several runs), they pass it on.',
+    'bt.rule.start'             : 'Your run only counts if it <b>starts after</b> you receive the baton.',
+    'bt.rule.score'             : 'All the km of your runs <b>while you hold the baton</b> add to your team\'s score (a 12 km run = +12 km).',
+    'bt.rule.again'             : 'You can sign up again as soon as your turn is over, as many times as you like.',
+    'bt.rule.leave'             : 'You can leave the queue as long as you haven\'t run any km.',
+    'bt.rule.risk'              : 'Careful: a signed-up runner who doesn\'t run <b>blocks the whole queue</b>!',
+    'bt.rule.reward'            : 'If your team validates the challenge: <b>{rpc} RPC</b> + <b>{nyx} NYX</b> for each RP who made at least one baton pass (5 km or more).',
+    'bt.rule.bonus'             : 'The team that validates the challenge with the <b>most cumulated km</b> also wins <b>+{rpc} RPC</b> and <b>+{nyx} NYX</b> per RP.',
+    'bt.rule.goal'              : 'To validate the challenge, your team must make at least <b>{pct}%</b> of its headcount in baton passes.',
+    'bt.goal.todo'              : 'Baton passes: <b>{n} / {r}</b>. <b>{k}</b> more to validate the challenge!',
+    'bt.goal.ok'                : '✅ Challenge validated: <b>{n} / {r}</b> baton passes. Keep going, every km counts!',
+    'bt.tile.km'                : 'Team km',
+    'bt.tile.relays'            : 'Passes',
+    'bt.mine.join'              : 'I\'M GOING TO RUN',
+    'bt.mine.leave'             : 'LEAVE THE QUEUE',
+    'bt.mine.locked'            : 'You have started your turn: you can no longer leave.',
+    'bt.mine.notstarted'        : 'The challenge hasn\'t started yet: come back at the start!',
+    'bt.mine.ended'             : 'The challenge is over.',
+    'bt.mine.yourturn'          : 'It\'s your turn! Run {km} more km to pass the baton.',
+    'bt.holder'                 : 'The baton is with <b>{name}</b>.',
+    'bt.holder.none'            : 'Nobody has the baton: sign up to take it!',
+    'bt.queue.title'            : 'The queue',
+    'bt.queue.empty'            : 'The queue is empty. Be the first to go!',
+    'bt.rank.empty'             : 'No team has taken the baton yet.',
+    'bt.premium'                : 'The relay team ranking is reserved for Premium.',
+    'bt.ok.join'                : '✅ You\'re in the queue!',
+    'bt.ok.leave'               : '✅ You left the queue.',
+    'bt.err.already_queued'     : 'You are already in the queue.',
+    'bt.err.already_running'    : 'You have already run: you can\'t leave.',
+    'bt.err.not_queued'         : 'You are not in the queue.',
+    'bt.err.not_started'        : 'The challenge hasn\'t started yet.',
+    'bt.err.ended'              : 'The challenge is over.',
+    'bt.err.no_team'            : 'You must be in a team.',
+    'bt.err.generic'            : 'Action failed, please try again.',
     'r5.row.notreg'             : 'Not signed up',
     'r5.row.reg'                : 'Signed up',
     'r5.mine.need'              : '<b style="color:var(--gold)">{k} more RP</b> need to sign up and run to complete the quest (60% of the team).',
@@ -23268,6 +23342,168 @@ function _teamChallengeRelayBody(c){
 }
 
 // ──────────────────────────────────────────────────────────────────────────
+// Défi « RELAIS DU TÉMOIN » (2026-12-09, metric 'baton'). MIROIR de baton_standings() / baton_join() / baton_leave()
+// en base (supabase/sql/2026-12-09-defi-temoin-relais.sql) -- garder synchro, NE PAS diverger : le client AFFICHE
+// l'état de la file calculé par la base (qui a le témoin, km comptés), il ne le recalcule JAMAIS.
+// Règle : chaque team a sa file ; on s'inscrit QUAND ON PART COURIR (fin de file) ; dès que le RP en tête a cumulé
+// baton_min_km (5) il passe le témoin ; une course ne compte que si elle DÉMARRE après la réception du témoin.
+// ──────────────────────────────────────────────────────────────────────────
+function _btT(key,vars){
+  var s=t(key);
+  if(vars) Object.keys(vars).forEach(function(k){ s=s.split('{'+k+'}').join(vars[k]); });
+  return s;
+}
+async function _buildBatonData(edition,teamId,realTeamId){
+  var res=await supabaseClient.rpc('baton_standings',{p_edition:edition.id});
+  var std=res&&res.data, teams=(std&&std.teams)||[];
+  var ids=teams.map(function(x){return x.team_id;});
+  [teamId,realTeamId].forEach(function(id){ if(id && ids.indexOf(id)<0) ids.push(id); });
+  var {data:tinfo}=await supabaseClient.from('teams').select('id,name,color,blason_index,invite_code').in('id',ids);
+  var byId={}; (tinfo||[]).forEach(function(x){byId[x.id]=x;});
+  var list=teams.map(function(x){
+    return {tid:x.team_id, team:byId[x.team_id], km:Number(x.km)||0, nDone:x.n_done||0, nQueue:x.n_queue||0, nPlayers:x.n_players||0, rank:x.rank,
+      nMembers:x.n_members||0, required:x.required||0, success:!!x.success,
+      queue:(x.queue||[]).map(function(q){return {entryId:q.entry_id,pid:q.player_id,name:q.username||'RP',nat:q.nat||null,
+        status:q.status,km:Number(q.km)||0,nRuns:q.n_runs||0,turnFrom:q.turn_from,doneAt:q.done_at};})};
+  });
+  var mine=list.find(function(x){return x.tid===teamId;})||list.find(function(x){return x.tid===realTeamId;})
+    ||{tid:teamId,team:byId[teamId],km:0,nDone:0,nQueue:0,nPlayers:0,nMembers:0,required:0,success:false,rank:null,queue:[]};
+  var edi=(std&&std.edition)||{};
+  return {
+    minKm:edi.baton_min_km||5, pct:edi.pct||50, teams:list, mine:mine,
+    allTeamsStats:[{team:mine.team, teamSize:0, joinedIds:[], rows:[], totalCapped:0, progressPct:0, minOk:true}]
+  };
+}
+async function _batonAction(fn){
+  var edition=_teamChallengeCache&&_teamChallengeCache.edition;
+  if(!edition) return;
+  var res=await supabaseClient.rpc(fn,{p_edition:edition.id});
+  var out=res&&res.data;
+  if(res.error || !out || !out.ok){
+    var code=(out&&out.error)||'generic';
+    showToast('⚠️ '+t('bt.err.'+code));
+    return;
+  }
+  showToast(fn==='baton_join'?t('bt.ok.join'):t('bt.ok.leave'));
+  await openTeamWeekendChallenge();
+  _teamChallengeTab='mine'; _renderTeamChallengeModal(); // on reste sur « Ma team » après l'action
+}
+function batonJoin(){ return _batonAction('baton_join'); }
+function batonLeave(){ return _batonAction('baton_leave'); }
+
+// Ligne de la file : ✓ terminé (km) · 🏃 en cours (km / 5) · ⏳ en attente (n°).
+function _btRow(x,pos,minKm){
+  var isMe=x.pid===currentUser.id;
+  var right, brd, col;
+  if(x.status==='done'){ right='✓ '+_tcFmtKm(x.km)+' km'; brd='var(--green)'; col='var(--green)'; }
+  else if(x.status==='active'){ right='🏃 '+_tcFmtKm(x.km)+' / '+_tcFmtKm(minKm)+' km'; brd='var(--gold)'; col='var(--gold)'; }
+  else { right='⏳ n°'+pos; brd=isMe?'rgba(255,255,255,.65)':'rgba(255,255,255,.28)'; col='var(--muted2)'; }
+  var bar=(x.status==='active')
+    ?'<div style="height:4px;border-radius:2px;background:rgba(255,255,255,.08);margin-top:.35rem;overflow:hidden"><div style="height:100%;width:'+Math.min(100,Math.round(100*x.km/minKm))+'%;background:var(--gold)"></div></div>':'';
+  return '<div style="padding:.4rem .55rem;border-radius:6px;border:1px solid '+brd+';background:rgba(255,255,255,.03);margin-bottom:.3rem;font-size:.75rem">'
+    +'<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem">'
+      +_teamChallengeNameHtml(x,isMe?'var(--gold)':'var(--text)')
+      +'<span style="color:'+col+';font-weight:700;flex-shrink:0;font-size:.72rem;font-family:Space Mono,monospace">'+right+'</span>'
+    +'</div>'+bar+'</div>';
+}
+
+// Ligne d'une team dans le classement (Premium) : rang, blason, nom, km + nb de relais ; déroulant = sa file.
+function _btTeamRow(c,o,idx){
+  var nm=o.team?o.team.name:'Team';
+  var col=o.team&&o.team.color?o.team.color:'var(--muted2)';
+  var isMine=o.tid===c.myTeamId||o.tid===c.myRealTeamId;
+  var isOpen=o.tid===_teamChallengeOpenTeamId;
+  var pos=0;
+  var dd=!isOpen?'':(
+    '<div style="background:#080e1e;border:1px solid rgba(255,255,255,.3);border-radius:10px;box-shadow:0 8px 30px rgba(0,0,0,.5);overflow:hidden;margin-top:6px;padding:.4rem">'
+    +o.queue.map(function(x){ if(x.status!=='done') pos++; return _btRow(x,pos,c.baton.minKm); }).join('')
+    +'</div>');
+  return '<div style="position:relative;margin-bottom:.35rem">'
+    +'<div onclick="toggleTeamChallengeRankingDropdown(\''+o.tid+'\')" style="padding:.5rem .6rem;border-radius:6px;border:1.5px solid '+(isMine?'rgba(255,255,255,.65)':'rgba(255,255,255,.28)')+';background:var(--bg2);cursor:pointer">'
+      +'<div style="display:flex;justify-content:space-between;align-items:center;font-size:.78rem;gap:.4rem">'
+        +'<span style="display:flex;align-items:center;gap:.35rem;min-width:0;flex:1">'
+          +'<span style="color:var(--muted2);font-family:Space Mono,monospace;font-size:.7rem;flex-shrink:0;min-width:1.1rem">'+(idx+1)+'</span>'
+          +(o.team?_teamChallengeBlasonHtml(o.team,20):'')
+          +'<span style="color:'+_teamNameColor(col)+';font-weight:700;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">'+escapeHtml(nm.toUpperCase())+'</span>'
+        +'</span>'
+        +'<span style="color:var(--muted2);font-family:Space Mono,monospace;font-size:.7rem;flex-shrink:0;text-align:right">'
+          +'<b style="color:var(--text)">'+_tcFmtKm(o.km)+' km</b> · '+o.nDone+' ✓</span>'
+      +'</div>'
+    +'</div>'+dd+'</div>';
+}
+function _batonRankingBody(c){
+  var teams=c.baton.teams.slice().sort(function(a,b){return a.rank-b.rank;});
+  if(!teams.length) return '<div style="text-align:center;color:var(--muted2);font-size:.8rem;padding:1rem">'+t('bt.rank.empty')+'</div>';
+  return '<div id="tc-ranking-scroll" style="max-height:50vh;overflow-y:auto">'
+    +teams.map(function(o,i){return _btTeamRow(c,o,i);}).join('')+'</div>';
+}
+
+function _teamChallengeBatonBody(c){
+  var ed=c.edition, b=c.baton;
+  if(!ed||!b) return '<div style="text-align:center;color:var(--muted2);font-size:.85rem;padding:1.5rem 0">Aucun défi collectif en cours.</div>';
+  if(_teamChallengeTab==='ranking') return _batonRankingBody(c);
+  var now=Date.now(), started=now>=new Date(ed.start_at).getTime(), ended=now>=new Date(ed.end_at).getTime();
+  var head='<div style="text-align:center;margin-bottom:.6rem">'
+      +'<div style="font-family:\'Bebas Neue\',sans-serif;font-size:1.5rem;letter-spacing:3px;text-transform:uppercase;color:var(--text)">'+escapeHtml(ed.label||t('bt.title'))+'</div>'
+      +'<span style="color:var(--muted2);font-size:.7rem">('+_formatTeamChallengeDates(ed.start_at,ed.end_at)+')</span>'
+    +'</div>';
+  var box=function(html,col){ return '<div style="padding:.55rem .7rem;border-radius:9px;background:rgba(255,255,255,.03);border:1px solid '+(col||'rgba(255,255,255,.3)')+';font-size:.76rem;line-height:1.45;color:var(--text);margin-bottom:.7rem">'+html+'</div>'; };
+
+  if(_teamChallengeTab!=='mine'){
+    var rules='<div style="text-align:center;font-weight:700;font-size:.82rem;color:var(--text);line-height:1.4;margin-bottom:.55rem">'+t('bt.tagline')+'</div>'
+      +'<div style="padding:.6rem .75rem;border-radius:7px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.3);font-size:.76rem;color:var(--muted2);line-height:1.75;margin-bottom:.7rem">'
+      +'🏃 '+t('bt.rule.queue')+'<br>'
+      +'🏁 '+_btT('bt.rule.pass',{km:b.minKm})+'<br>'
+      +'⏱️ '+t('bt.rule.start')+'<br>'
+      +'📏 '+t('bt.rule.score')+'<br>'
+      +'🔁 '+t('bt.rule.again')+'<br>'
+      +'↩️ '+t('bt.rule.leave')+'<br>'
+      +'⚠️ '+t('bt.rule.risk')+'<br>'
+      +'🎯 '+_btT('bt.rule.goal',{pct:b.pct})
+      +((ed.reward_rpc>0||ed.reward_nyx>0)?'<br>🎁 '+_btT('bt.rule.reward',{rpc:ed.reward_rpc,nyx:ed.reward_nyx}):'')
+      +((ed.bonus_top_team_rpc>0||ed.bonus_top_team_nyx>0)?'<br>🏆 '+_btT('bt.rule.bonus',{rpc:ed.bonus_top_team_rpc,nyx:ed.bonus_top_team_nyx}):'')
+    +'</div>';
+    return head+rules;
+  }
+
+  // Vue « Ma team » : tuiles, qui a le témoin, bouton d'action, puis la file.
+  var m=b.mine, q=m.queue;
+  var live=q.filter(function(x){return x.status!=='done';});
+  var holder=live[0]||null;
+  var meLive=live.find(function(x){return x.pid===currentUser.id;})||null;
+  var tile=function(title,big,col){
+    return '<div style="flex:1;padding:.55rem .4rem;border-radius:10px;border:1.5px solid '+col+';background:#0c0f1a;text-align:center;min-width:0">'
+      +'<div style="font-size:.6rem;color:var(--muted2);text-transform:uppercase;letter-spacing:.5px">'+title+'</div>'
+      +'<div style="font-family:Bebas Neue,sans-serif;font-size:1.55rem;color:var(--text);line-height:1.2">'+big+'</div></div>';
+  };
+  var tiles='<div style="display:flex;gap:.5rem;margin-bottom:.7rem">'
+    +tile(t('bt.tile.km'),_tcFmtKm(m.km)+' km','rgba(255,255,255,.3)')
+    +tile(t('bt.tile.relays'),m.nDone+(m.required?' / '+m.required:''),(m.required&&m.nDone>=m.required)?'var(--green)':'rgba(255,255,255,.3)')
+  +'</div>';
+  var needMsg=m.required?box(m.nDone>=m.required?_btT('bt.goal.ok',{n:m.nDone,r:m.required}):_btT('bt.goal.todo',{n:m.nDone,r:m.required,k:m.required-m.nDone})):'';
+  var holderMsg;
+  if(holder && holder.pid===currentUser.id) holderMsg=box('🏃 <b>'+_btT('bt.mine.yourturn',{km:_tcFmtKm(Math.max(0,b.minKm-holder.km))})+'</b>','var(--gold)');
+  else if(holder) holderMsg=box('🏃 '+_btT('bt.holder',{name:escapeHtml(holder.name)}));
+  else holderMsg=box(t('bt.holder.none'));
+  var btn=function(label,fn,col){
+    return '<button onclick="'+fn+'()" style="width:100%;margin-bottom:.7rem;padding:.55rem;border-radius:8px;border:1.5px solid '+col+';background:#0c0f1a;color:'+col+';font-family:\'Bebas Neue\',sans-serif;font-size:1rem;letter-spacing:3px;cursor:pointer">'+label+'</button>';
+  };
+  var action='';
+  if(ended) action=box(t('bt.mine.ended'));
+  else if(!started) action=box(t('bt.mine.notstarted'));
+  else if(!meLive) action=btn(t('bt.mine.join'),'batonJoin','var(--green)');
+  else if(meLive.km>0) action=box(t('bt.mine.locked'),'var(--gold)');
+  else action=btn(t('bt.mine.leave'),'batonLeave','#ff6b6b');
+  var pos=0;
+  var rows=q.length
+    ?q.map(function(x){ if(x.status!=='done') pos++; return _btRow(x,pos,b.minKm); }).join('')
+    :'<div style="text-align:center;color:var(--muted2);font-size:.76rem;padding:.6rem">'+t('bt.queue.empty')+'</div>';
+  return head+tiles+needMsg+holderMsg+action
+    +'<div style="font-family:\'Bebas Neue\',sans-serif;font-size:1.05rem;letter-spacing:2px;color:var(--text);margin:.1rem 0 .35rem">'+t('bt.queue.title')+'</div>'
+    +'<div id="tc-places-scroll" style="max-height:max(110px,calc(85vh - 610px));overflow-y:auto">'+rows+'</div>';
+}
+
+// ──────────────────────────────────────────────────────────────────────────
 // Défi « DUO / TRIO » (2026-10-13, metric 'squad'). Règle (MIROIR de
 // _resolve_squad_edition() / squad_level_info() en base -- garder synchro) : dans sa team, chaque RP
 // s'inscrit LUI-MÊME dans un groupe de 2 ou 3 d'un des 4 niveaux (rejoindre une place libre ou
@@ -23559,8 +23795,8 @@ async function openTeamWeekendChallenge(){
 
   // Défi effort : les « team 2 » fusionnées avec leur team principale viennent de la base (RPC effort_team_map, source unique de la règle).
   var tcExt={}, myRealTeamId=teamId; // id team 2 fusionnée -> id team principale
-  if(_tcIsEffort(edition)){
-    var _mapRes=await supabaseClient.rpc('effort_team_map',{p_edition:edition.id});
+  if(_tcIsEffort(edition) || (edition && edition.metric==='baton')){ // baton : RPC baton_team_map (T2 > 10 RP = joue seule)
+    var _mapRes=await supabaseClient.rpc(edition.metric==='baton'?'baton_team_map':'effort_team_map',{p_edition:edition.id});
     tcExt=(_mapRes&&_mapRes.data)||{};
     if(tcExt[teamId]) teamId=tcExt[teamId];
   }
@@ -23594,7 +23830,12 @@ async function openTeamWeekendChallenge(){
     relayData=await _buildRelay5kData(edition,teamId);
     allTeamsStats=relayData.allTeamsStats; capKm=Infinity;
   }
-  if(edition && !partData && !squadData && !relayData){
+  var batonData=null;
+  if(edition && edition.metric==='baton'){
+    batonData=await _buildBatonData(edition,teamId,myRealTeamId);
+    allTeamsStats=batonData.allTeamsStats; capKm=Infinity;
+  }
+  if(edition && !partData && !squadData && !relayData && !batonData){
     capKm=_tcCap(edition);
 
     // Inscrits À CETTE ÉDITION, toutes teams confondues (2026-09-25, demande
@@ -23674,7 +23915,7 @@ async function openTeamWeekendChallenge(){
     allTeamsStats=teamIdsInvolved.map(buildTeamStats).sort(function(a,b){return _tcIsEffort(edition)?(b.totalKm-a.totalKm):(b.totalCapped-a.totalCapped);});
   }
 
-  _teamChallengeCache={myTeamId:teamId, myRealTeamId:myRealTeamId, edition:edition, capKm:capKm, allTeamsStats:allTeamsStats, part:partData, squad:squadData, relay:relayData,
+  _teamChallengeCache={myTeamId:teamId, myRealTeamId:myRealTeamId, edition:edition, capKm:capKm, allTeamsStats:allTeamsStats, part:partData, squad:squadData, relay:relayData, baton:batonData,
     successCount:successCount||0, failedCount:failedCount||0, history:historyRows};
   _teamChallengeTab='intro';
   _teamChallengeHistoryOpen=false;
@@ -23694,7 +23935,7 @@ async function openTeamWeekendChallenge(){
 // onglet actuel et voit juste le message d'incitation standard du jeu.
 function switchTeamChallengeTab(tab){
   if(tab==='ranking' && !isPremium()){
-    showPremiumGate((_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='relay5k')?t('r5.premium'):(_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='squad')?'Le classement des duos et des trios est réservé au Premium.':(_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='participation')?'La progression de toutes les teams est réservée au Premium.':'Le classement de toutes les teams est réservé au Premium.');
+    showPremiumGate((_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='baton')?t('bt.premium'):(_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='relay5k')?t('r5.premium'):(_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='squad')?'Le classement des duos et des trios est réservé au Premium.':(_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='participation')?'La progression de toutes les teams est réservée au Premium.':'Le classement de toutes les teams est réservé au Premium.');
     return;
   }
   _teamChallengeTab=tab;
@@ -23810,7 +24051,7 @@ function _renderTeamChallengeModal(){
           +'<span style="color:var(--text);font-weight:700">'+(ed?ed.label:'Défi collectif')+'</span>'
           +'<span style="color:'+col+';font-weight:700">'+(ok?'✓ Réussi':'✗ Échec')+'</span>'
         +'</div>'
-        +'<div style="color:var(--muted2);font-family:Space Mono,monospace">'+dates+' · '+(ed&&ed.metric==='relay5k'?_r5T('r5.history',{n:Math.round(r.total_km/5),p:r.participants_count}):ed&&ed.metric==='participation'?(r.total_km+' / '+r.participants_count+' RP au départ'):((ed&&ed.metric==='effort')?(_tcFmtKm(r.total_km)+' km'):((ed?_tcFmt(ed,r.total_km)+' / '+_tcFmt(ed,ed.goal_km):Number(r.total_km).toFixed(1)+' km'))+' · '+r.participants_count+' RP inscrits'))+'</div>'
+        +'<div style="color:var(--muted2);font-family:Space Mono,monospace">'+dates+' · '+(ed&&ed.metric==='relay5k'?_r5T('r5.history',{n:Math.round(r.total_km/5),p:r.participants_count}):ed&&ed.metric==='baton'?(_tcFmtKm(r.total_km)+' km · '+r.participants_count+' RP'):ed&&ed.metric==='participation'?(r.total_km+' / '+r.participants_count+' RP au départ'):((ed&&ed.metric==='effort')?(_tcFmtKm(r.total_km)+' km'):((ed?_tcFmt(ed,r.total_km)+' / '+_tcFmt(ed,ed.goal_km):Number(r.total_km).toFixed(1)+' km'))+' · '+r.participants_count+' RP inscrits'))+'</div>'
       +'</div>';
     }).join('');
   }
@@ -23848,8 +24089,9 @@ function _renderTeamChallengeModal(){
   var _isPart=!!(edition && edition.metric==='participation');
   var _isSquad=!!(edition && edition.metric==='squad');
   var _isRelay=!!(edition && edition.metric==='relay5k');
+  var _isBaton=!!(edition && edition.metric==='baton');
   var tabsHtml='<div style="display:flex;gap:.5rem;margin-top:.8rem">'
-    +((_isPart||_isSquad||_isRelay)?_teamChallengeTabBtn('intro','Règles',false):'')
+    +((_isPart||_isSquad||_isRelay||_isBaton)?_teamChallengeTabBtn('intro','Règles',false):'')
     +_teamChallengeTabBtn('mine',_isSquad?'Mon groupe':'Ma team',false)
     +(_isPart?_teamChallengeTabBtn('ranking','Progression',!isPremium()):(_isRelay?_teamChallengeTabBtn('ranking',t('r5.tab.rank'),!isPremium()):_teamChallengeTabBtn('ranking','Classement',!isPremium())))
     +'</div>';
@@ -23900,6 +24142,8 @@ function _renderTeamChallengeModal(){
     bodyHtml=_teamChallengeSquadBody(c);
   } else if(_isRelay){
     bodyHtml=_teamChallengeRelayBody(c);
+  } else if(_isBaton){
+    bodyHtml=_teamChallengeBatonBody(c);
   } else if(_isPart){
     bodyHtml=_teamChallengePartBody(c);
   } else if(_teamChallengeTab==='ranking'){
