@@ -7531,6 +7531,11 @@ const I18N = {
     'bt.premium'                : 'Le classement des teams du relais est réservé au Premium.',
     'bt.ok.join'                : '✅ Tu es dans la file !',
     'bt.ok.leave'               : '✅ Tu es sorti de la file.',
+    'bt.kick'                   : 'SORTIR',
+    'bt.kick.confirm'           : 'Sortir {name} de la file ? Ses km de ce tour ne compteront plus.',
+    'bt.ok.kick'                : '✅ {name} est sorti de la file.',
+    'bt.err.not_captain'        : 'Seul le capitaine peut faire ça.',
+    'bt.err.not_your_team'      : 'Ce RP n\'est pas dans ta team.',
     'bt.err.already_queued'     : 'Tu es déjà dans la file.',
     'bt.err.already_running'    : 'Tu as déjà couru : impossible de te désinscrire.',
     'bt.err.not_queued'         : 'Tu n\'es pas dans la file.',
@@ -8365,6 +8370,11 @@ const I18N = {
     'bt.premium'                : 'The relay team ranking is reserved for Premium.',
     'bt.ok.join'                : '✅ You\'re in the queue!',
     'bt.ok.leave'               : '✅ You left the queue.',
+    'bt.kick'                   : 'REMOVE',
+    'bt.kick.confirm'           : 'Remove {name} from the queue? Their km for this turn will no longer count.',
+    'bt.ok.kick'                : '✅ {name} was removed from the queue.',
+    'bt.err.not_captain'        : 'Only the captain can do this.',
+    'bt.err.not_your_team'      : 'This runner is not in your team.',
     'bt.err.already_queued'     : 'You are already in the queue.',
     'bt.err.already_running'    : 'You have already run: you can\'t leave.',
     'bt.err.not_queued'         : 'You are not in the queue.',
@@ -23388,11 +23398,22 @@ async function _batonAction(fn){
   await openTeamWeekendChallenge();
   _teamChallengeTab='mine'; _renderTeamChallengeModal(); // on reste sur « Ma team » après l'action
 }
+async function batonKick(pid,name){
+  var edition=_teamChallengeCache&&_teamChallengeCache.edition;
+  if(!edition || window.__myTeamRole!=='capitaine') return;
+  if(!confirm(_btT('bt.kick.confirm',{name:name}))) return;
+  var res=await supabaseClient.rpc('baton_kick',{p_edition:edition.id,p_player:pid});
+  var out=res&&res.data;
+  if(res.error || !out || !out.ok){ showToast('⚠️ '+t('bt.err.'+((out&&out.error)||'generic'))); return; }
+  showToast(_btT('bt.ok.kick',{name:name}));
+  await openTeamWeekendChallenge();
+  _teamChallengeTab='mine'; _renderTeamChallengeModal();
+}
 function batonJoin(){ return _batonAction('baton_join'); }
 function batonLeave(){ return _batonAction('baton_leave'); }
 
 // Ligne de la file : ✓ terminé (km) · 🏃 en cours (km / 5) · ⏳ en attente (n°).
-function _btRow(x,pos,minKm){
+function _btRow(x,pos,minKm,canKick){
   var isMe=x.pid===currentUser.id;
   var right, brd, col;
   if(x.status==='done'){ right='✓ '+_tcFmtKm(x.km)+' km'; brd='var(--green)'; col='var(--green)'; }
@@ -23402,9 +23423,11 @@ function _btRow(x,pos,minKm){
     ?'<div style="height:4px;border-radius:2px;background:rgba(255,255,255,.08);margin-top:.35rem;overflow:hidden"><div style="height:100%;width:'+Math.min(100,Math.round(100*x.km/minKm))+'%;background:var(--gold)"></div></div>':'';
   return '<div style="padding:.4rem .55rem;border-radius:6px;border:1px solid '+brd+';background:rgba(255,255,255,.03);margin-bottom:.3rem;font-size:.75rem">'
     +'<div style="display:flex;align-items:center;justify-content:space-between;gap:.5rem">'
-      +_teamChallengeNameHtml(x,isMe?'var(--gold)':'var(--text)')
+      +'<span style="display:flex;align-items:center;min-width:0">'+_teamChallengeNameHtml(x,isMe?'var(--gold)':'var(--text)')
+        +((canKick&&x.status!=='done')?'<button class="dz-kick" title="'+t('bt.kick')+'" onclick="batonKick(\''+x.pid+'\',\''+escapeHtml(x.name).replace(/'/g,'')+'\')">✕</button>':'')+'</span>'
       +'<span style="color:'+col+';font-weight:700;flex-shrink:0;font-size:.72rem;font-family:Space Mono,monospace">'+right+'</span>'
-    +'</div>'+bar+'</div>';
+    +'</div>'+bar
+    +'</div>';
 }
 
 // Ligne d'une team dans le classement (Premium) : rang, blason, nom, km + nb de relais ; déroulant = sa file.
@@ -23496,7 +23519,7 @@ function _teamChallengeBatonBody(c){
   else action=btn(t('bt.mine.leave'),'batonLeave','#ff6b6b');
   var pos=0;
   var rows=q.length
-    ?q.map(function(x){ if(x.status!=='done') pos++; return _btRow(x,pos,b.minKm); }).join('')
+    ?q.map(function(x){ if(x.status!=='done') pos++; return _btRow(x,pos,b.minKm,window.__myTeamRole==='capitaine'&&started&&!ended); }).join('')
     :'<div style="text-align:center;color:var(--muted2);font-size:.76rem;padding:.6rem">'+t('bt.queue.empty')+'</div>';
   return head+tiles+needMsg+holderMsg+action
     +'<div style="font-family:\'Bebas Neue\',sans-serif;font-size:1.05rem;letter-spacing:2px;color:var(--text);margin:.1rem 0 .35rem">'+t('bt.queue.title')+'</div>'
