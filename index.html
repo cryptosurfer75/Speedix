@@ -7519,6 +7519,9 @@ const I18N = {
     'bt.tile.relays'            : 'Passages',
     'bt.mine.join'              : 'JE PARS COURIR',
     'bt.mine.leave'             : 'ME DÉSINSCRIRE',
+    'bt.mine.join.pre'          : 'JE RÉSERVE MA PLACE',
+    'bt.mine.prestart'          : 'Les inscriptions sont ouvertes ! Réserve ta place dans la file : <b>tes km comptent à partir de vendredi 6h</b> (aucune course avant).',
+    'bt.mine.prestart.in'       : '✅ Ta place est réservée. Les km comptent à partir de vendredi 6h.',
     'bt.mine.locked'            : 'Tu as commencé ton tour : tu ne peux plus te désinscrire.',
     'bt.mine.notstarted'        : 'Le défi n\'a pas encore commencé : reviens au départ !',
     'bt.mine.ended'             : 'Le défi est terminé.',
@@ -8358,6 +8361,9 @@ const I18N = {
     'bt.tile.relays'            : 'Passes',
     'bt.mine.join'              : 'I\'M GOING TO RUN',
     'bt.mine.leave'             : 'LEAVE THE QUEUE',
+    'bt.mine.join.pre'          : 'RESERVE MY SPOT',
+    'bt.mine.prestart'          : 'Sign-ups are open! Reserve your spot in the queue: <b>your km count from Friday 6am</b> (no run before).',
+    'bt.mine.prestart.in'       : '✅ Your spot is reserved. Km count from Friday 6am.',
     'bt.mine.locked'            : 'You have started your turn: you can no longer leave.',
     'bt.mine.notstarted'        : 'The challenge hasn\'t started yet: come back at the start!',
     'bt.mine.ended'             : 'The challenge is over.',
@@ -23505,7 +23511,8 @@ function _teamChallengeBatonBody(c){
   +'</div>';
   var needMsg=m.required?box(m.nDone>=m.required?_btT('bt.goal.ok',{n:m.nDone,r:m.required}):_btT('bt.goal.todo',{n:m.nDone,r:m.required,k:m.required-m.nDone})):'';
   var holderMsg;
-  if(holder && holder.pid===currentUser.id) holderMsg=box('🏃 <b>'+_btT('bt.mine.yourturn',{km:_tcFmtKm(Math.max(0,b.minKm-holder.km))})+'</b>','var(--gold)');
+  if(!started) holderMsg='';
+  else if(holder && holder.pid===currentUser.id) holderMsg=box('🏃 <b>'+_btT('bt.mine.yourturn',{km:_tcFmtKm(Math.max(0,b.minKm-holder.km))})+'</b>','var(--gold)');
   else if(holder) holderMsg=box('🏃 '+_btT('bt.holder',{name:escapeHtml(holder.name)}));
   else holderMsg=box(t('bt.holder.none'));
   var btn=function(label,fn,col){
@@ -23513,13 +23520,12 @@ function _teamChallengeBatonBody(c){
   };
   var action='';
   if(ended) action=box(t('bt.mine.ended'));
-  else if(!started) action=box(t('bt.mine.notstarted'));
-  else if(!meLive) action=btn(t('bt.mine.join'),'batonJoin','var(--green)');
+  else if(!meLive) action=(started?'':box(t('bt.mine.prestart')))+btn(t(started?'bt.mine.join':'bt.mine.join.pre'),'batonJoin','var(--green)');
   else if(meLive.km>0) action=box(t('bt.mine.locked'),'var(--gold)');
-  else action=btn(t('bt.mine.leave'),'batonLeave','#ff6b6b');
+  else action=(started?'':box(t('bt.mine.prestart.in')))+btn(t('bt.mine.leave'),'batonLeave','#ff6b6b');
   var pos=0;
   var rows=q.length
-    ?q.map(function(x){ if(x.status!=='done') pos++; return _btRow(x,pos,b.minKm,window.__myTeamRole==='capitaine'&&started&&!ended); }).join('')
+    ?q.map(function(x){ if(x.status!=='done') pos++; return _btRow(x,pos,b.minKm,window.__myTeamRole==='capitaine'&&!ended); }).join('')
     :'<div style="text-align:center;color:var(--muted2);font-size:.76rem;padding:.6rem">'+t('bt.queue.empty')+'</div>';
   return head+tiles+needMsg+holderMsg+action
     +'<div style="font-family:\'Bebas Neue\',sans-serif;font-size:1.05rem;letter-spacing:2px;color:var(--text);margin:.1rem 0 .35rem">'+t('bt.queue.title')+'</div>'
