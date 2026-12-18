@@ -146,6 +146,8 @@
  "TERMINÉ": "FINISHED",
  "VICTOIRE": "VICTORY",
  "DÉFAITE": "DEFEAT",
+ "MATCH NUL": "DRAW",
+ "Match nul": "Draw",
  "Land n°{a} vs n°{b}": "Land #{a} vs #{b}",
  "Joker": "Joker",
  "Joker joué": "Joker played",
