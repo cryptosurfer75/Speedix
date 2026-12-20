@@ -12850,7 +12850,7 @@ function renderLeaguePanel(){
     // 2026-08-09 suite retour user : "je veux que la pastille apparaisse
     // uniquement au moment où le challenge est validé et gagné, pas avant").
     var eventDistBadge=(_rowMedalActive && p.medalBgDist!=null)
-      ?'<span title="Distance du Challenge gagné" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#ffffff;border:1.5px solid '+p.medalBgC1+';font-family:\'Bebas Neue\',sans-serif;font-size:.72rem;font-weight:900;color:'+p.medalBgC1+';margin-left:.3rem;flex-shrink:0;line-height:1;padding-top:.12em">'+p.medalBgDist+'</span>'
+      ?'<span title="Distance du Challenge gagné" style="display:inline-flex;align-items:center;justify-content:center;width:22px;height:22px;border-radius:50%;background:#ffffff;border:1.5px solid '+p.medalBgC1+';font-family:\'Bebas Neue\',sans-serif;font-size:.72rem;font-weight:900;color:'+(String(p.medalBgC1).toLowerCase()==='#f0f4f8'?'#000000':p.medalBgC1)+';margin-left:.3rem;flex-shrink:0;line-height:1;padding-top:.12em">'+p.medalBgDist+'</span>'
       :'';
     // Tendance League = position de référence (photo de minuit, league_ref_rank) − rang actuel.
     // On ne compare QUE si la ligue n'a pas changé depuis la photo (sinon une promotion/relégation
