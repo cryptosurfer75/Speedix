@@ -6017,7 +6017,7 @@ function askConfirm(message, opts){
   <div class="modal-box" style="max-width:500px;width:96%">
     <button class="modal-close" onclick="closeModal('index-modal')">✕</button>
     <div style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:2px;color:var(--text);margin-bottom:.3rem">INDEX <span style="color:#38beff">SPEEDIX</span></div>
-    <div style="font-size:.78rem;color:var(--muted2);line-height:1.45;margin-bottom:.7rem" data-i18n="idx.explain">La moyenne de tes 5 meilleures courses (5 km et plus) sur 12 mois. Index 1000 = niveau maximum. Le dénivelé est pris en compte.</div>
+    <div style="font-size:.78rem;color:var(--muted2);line-height:1.45;margin-bottom:.7rem" data-i18n="idx.explain">Moyenne de tes 5 meilleures courses sur 12 mois prenant en compte distance, vitesse et dénivelé. 1000 = index maximum.</div>
     <div id="index-value" style="text-align:center;margin-bottom:.8rem"></div>
     <div id="index-rank-box" style="border:1.5px solid rgba(255,255,255,.22);border-radius:12px;background:rgba(255,255,255,.025);padding:.55rem .7rem .4rem">
       <div id="index-scroll" style="overflow-y:auto;max-height:45vh;position:relative">
@@ -6945,7 +6945,7 @@ const I18N_SUPPORTED    = ['fr','en'];
 // Dictionnaire — sera enrichi étape par étape (cf. tâches du chantier i18n).
 const I18N = {
   fr: {
-    'idx.explain':'La moyenne de tes 5 meilleures courses (5 km et plus) sur 12 mois. Index 1000 = niveau maximum. Le dénivelé est pris en compte.',
+    'idx.explain':'Moyenne de tes 5 meilleures courses sur 12 mois prenant en compte distance, vitesse et dénivelé. 1000 = index maximum.',
     'idx.player':'Coureur',
     'idx.yours':'Ton index',
     'idx.none':'Pas encore d\'index : il faut au moins 3 courses de 5 km ou plus sur 12 mois. Mise à jour chaque nuit.',
@@ -7794,7 +7794,7 @@ const I18N = {
     'forgot.success'            : '✓ Email envoyé ! Vérifie ta boîte mail (et tes spams).',
   },
   en: {
-    'idx.explain':'The average of your 5 best runs (5 km or more) over 12 months. Index 1000 = maximum level. Elevation gain is taken into account.',
+    'idx.explain':'Average of your 5 best runs over 12 months, based on distance, speed and elevation gain. 1000 = maximum index.',
     'idx.player':'Runner',
     'idx.yours':'Your index',
     'idx.none':'No index yet: you need at least 3 runs of 5 km or more over 12 months. Updated every night.',
