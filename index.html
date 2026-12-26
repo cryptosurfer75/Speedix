@@ -3396,7 +3396,13 @@ select option{background:#040c1c}
                s'étirait au-delà de leur propre contenu, laissant dépasser un
                bloc de couleur en dessous. Avec flex-start, chaque tuile garde
                sa propre hauteur naturelle, plus aucun étirement croisé. -->
-          <div style="display:flex;gap:.6rem;min-width:0;align-items:flex-start;margin:.7rem 0 .2rem">
+          <style>
+            /* 4 tuiles identiques : Grade / Index / Catégorie / Ligue (2026-12-26) */
+            #pc-badge-row>div{flex:1 1 0 !important;width:auto !important;min-width:0;height:32px;box-sizing:border-box}
+            #pc-badge-row>div>div{width:100%;height:100% !important;box-sizing:border-box;padding:0 .15rem !important;line-height:29px;font-size:.8rem !important;letter-spacing:.5px !important;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-align:center}
+            #pc-badge-row #pc-badge-grade,#pc-badge-row #pc-badge-league,#pc-badge-row #pc-badge-category{display:block !important}
+          </style>
+          <div id="pc-badge-row" style="display:flex;gap:.45rem;min-width:0;align-items:flex-start;margin:.7rem 0 .2rem">
           <!-- Grade -->
           <div id="pc-badge-grade-ring" style="flex:1;min-width:0;background:linear-gradient(135deg,rgba(255,230,150,.85) 0%,rgba(245,200,66,.55) 50%,rgba(200,140,20,.85) 100%);box-shadow:0 0 6px rgba(245,200,66,.5);clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px);padding:1.5px">
             <div style="
@@ -3404,6 +3410,10 @@ select option{background:#040c1c}
               font-family:'Bebas Neue',sans-serif;font-size:.95rem;letter-spacing:1.5px;
               color:var(--gold);white-space:nowrap;text-align:center;overflow:hidden;text-overflow:ellipsis;box-sizing:border-box;
             " id="pc-badge-grade">—</div>
+          </div>
+          <!-- Index coureur (2026-12-26) : table player_index, calculée en base chaque nuit. -->
+          <div id="pc-badge-index-ring" onclick="openIndexModal()" style="cursor:pointer;background:linear-gradient(135deg,rgba(150,225,255,.9) 0%,rgba(56,190,255,.6) 50%,rgba(20,100,170,.9) 100%);box-shadow:0 0 6px rgba(56,190,255,.5);clip-path:polygon(9px 0,calc(100% - 9px) 0,100% 9px,100% calc(100% - 9px),calc(100% - 9px) 100%,9px 100%,0 calc(100% - 9px),0 9px);padding:1.5px">
+            <div style="background:#0c0f1a;clip-path:polygon(8px 0,calc(100% - 8px) 0,100% 8px,100% calc(100% - 8px),calc(100% - 8px) 100%,8px 100%,0 calc(100% - 8px),0 8px);font-family:'Bebas Neue',sans-serif;color:#38beff">INDEX <span id="pc-badge-index" style="font-family:'Rajdhani',sans-serif;font-weight:700;font-size:.92rem;color:#fff">—</span></div>
           </div>
           <!-- Catégorie d'âge FFA (2026-08-05, demande explicite) : petit carré
                biseauté gris, entre Grade et Ligue — n'existe que si le RP a
@@ -6003,6 +6013,31 @@ function askConfirm(message, opts){
   </div>
 </div>
 
+<div class="modal" id="index-modal">
+  <div class="modal-box" style="max-width:500px;width:96%">
+    <button class="modal-close" onclick="closeModal('index-modal')">✕</button>
+    <div style="font-family:'Bebas Neue',sans-serif;font-size:1.3rem;letter-spacing:2px;color:var(--text);margin-bottom:.3rem">INDEX <span style="color:#38beff">SPEEDIX</span></div>
+    <div style="font-size:.78rem;color:var(--muted2);line-height:1.45;margin-bottom:.7rem" data-i18n="idx.explain">La moyenne de tes 5 meilleures courses (5 km et plus) sur 12 mois. 1000 = niveau du record du monde. Le dénivelé compte : 200 m de D+ = 1 km de plus.</div>
+    <div id="index-value" style="text-align:center;margin-bottom:.8rem"></div>
+    <div id="index-rank-box" style="border:1.5px solid rgba(255,255,255,.22);border-radius:12px;background:rgba(255,255,255,.025);padding:.55rem .7rem .4rem">
+      <div id="index-scroll" style="overflow-y:auto;max-height:45vh;position:relative">
+        <table class="tbl" style="width:100%;table-layout:fixed">
+          <thead><tr>
+            <th style="width:28px;padding-left:0;padding-right:.15rem">#</th>
+            <th style="padding-left:.2rem" data-i18n="idx.player">Coureur</th>
+            <th style="width:32px;padding:0;text-align:center">G</th>
+            <th style="width:62px;white-space:nowrap;text-align:right">INDEX</th>
+          </tr></thead>
+          <tbody id="index-tbody"></tbody>
+        </table>
+      </div>
+    </div>
+    <div id="index-lock" style="display:none;text-align:center">
+      <button onclick="closeModal('index-modal');showPremiumGate(t('idx.gate'))" data-i18n="idx.lockBtn" style="background:#0c0f1a;border:1.5px solid var(--gold);color:var(--gold);border-radius:10px;padding:.6rem 1rem;font-family:'Bebas Neue',sans-serif;font-size:1rem;letter-spacing:1.5px;cursor:pointer">🔒 Classement réservé aux Premium</button>
+    </div>
+  </div>
+</div>
+
 <!-- ==========================================
      PAGE : ADMIN (caché, réservé admin)
 =========================================== -->
@@ -6910,6 +6945,13 @@ const I18N_SUPPORTED    = ['fr','en'];
 // Dictionnaire — sera enrichi étape par étape (cf. tâches du chantier i18n).
 const I18N = {
   fr: {
+    'idx.explain':'La moyenne de tes 5 meilleures courses (5 km et plus) sur 12 mois. 1000 = niveau du record du monde. Le dénivelé compte : 200 m de D+ = 1 km de plus.',
+    'idx.player':'Coureur',
+    'idx.yours':'Ton index',
+    'idx.none':'Pas encore d\'index : il faut au moins 3 courses de 5 km ou plus sur 12 mois. Mise à jour chaque nuit.',
+    'idx.lockBtn':'🔒 Classement réservé aux Premium',
+    'idx.gate':'Le classement Index de tous les coureurs est réservé aux Premium.',
+    'idx.error':'Erreur de chargement',
     'settings.page.title'       : '<span style="color:var(--text)">Mon</span> <span style="color:var(--gold)">profil</span>',
     'settings.photo.title'      : '📸 Photo <span class="hl">personnelle</span>',
     'settings.photo.hint'       : 'Visible uniquement par toi',
@@ -7752,6 +7794,13 @@ const I18N = {
     'forgot.success'            : '✓ Email envoyé ! Vérifie ta boîte mail (et tes spams).',
   },
   en: {
+    'idx.explain':'The average of your 5 best runs (5 km or more) over 12 months. 1000 = world record level. Elevation counts: 200 m of climbing = 1 extra km.',
+    'idx.player':'Runner',
+    'idx.yours':'Your index',
+    'idx.none':'No index yet: you need at least 3 runs of 5 km or more over 12 months. Updated every night.',
+    'idx.lockBtn':'🔒 Ranking for Premium members',
+    'idx.gate':'The Index ranking of all runners is for Premium members.',
+    'idx.error':'Loading error',
     'settings.page.title'       : '<span style="color:var(--text)">My</span> <span style="color:var(--gold)">profile</span>',
     'settings.photo.title'      : '📸 Personal <span class="hl">photo</span>',
     'settings.photo.hint'       : 'Only visible to you',
@@ -11445,6 +11494,7 @@ function renderDashboard(){
       _pcInfEl.style.display=_pcInInf?'block':'none';
       _pcInfEl.onclick=function(e){ e.stopPropagation(); if(isOwn&&typeof openInfirmerieModal==='function') openInfirmerieModal(); else showToast('🏥 '+(p.name||'Ce RP')+' est en infirmerie'); };
     }
+    loadPcIndex(p._uuid||(isOwn&&currentUser?currentUser.id:null));
     // Catégorie d'âge FFA (2026-08-05) — cf AGE_CATEGORIES/computeAgeCategory.
     // Petite tuile biseautée grise entre Grade et Ligue, juste le raccourci
     // (ex. "M3") — invisible tant que la date de naissance n'est pas
@@ -11457,14 +11507,6 @@ function renderDashboard(){
       if(_ageCat){
         _ageCatEl.textContent=_ageCat.code;
         _ageCatRing.style.display='';
-        // Hauteur copiée en JS depuis la vraie hauteur rendue de Grade (2026-08-05,
-        // après plusieurs ratés en CSS pur — le line-height des emoji ⭐/🔶 de
-        // Grade/Ligue n'est pas prévisible sans le navigateur). rAF : laisse le
-        // display='' ci-dessus être appliqué avant de mesurer.
-        requestAnimationFrame(function(){
-          var _gradeRing=document.getElementById('pc-badge-grade-ring');
-          if(_gradeRing) _ageCatRing.style.height=_gradeRing.getBoundingClientRect().height+'px';
-        });
       } else { _ageCatRing.style.display='none'; }
     }
     var _pcPrem=document.getElementById('pc-premium-badge');
@@ -11510,7 +11552,7 @@ function renderDashboard(){
         var gradeLabel=(p.grade||'starter').charAt(0).toUpperCase()+(p.grade||'starter').slice(1);
         var gradeEl=document.getElementById('pc-badge-grade');
         if(gradeEl){
-          gradeEl.textContent='⭐  '+gradeLabel.toUpperCase();
+          gradeEl.textContent='⭐ '+gradeLabel.toUpperCase();
           gradeEl.style.color=gc2;
         }
         var gradeRing2=document.getElementById('pc-badge-grade-ring');
@@ -11522,7 +11564,7 @@ function renderDashboard(){
       var gradeLabel=(p.grade||'starter').charAt(0).toUpperCase()+(p.grade||'starter').slice(1);
       var gradeEl=document.getElementById('pc-badge-grade');
       if(gradeEl){
-        gradeEl.textContent='⭐  '+gradeLabel.toUpperCase();
+        gradeEl.textContent='⭐ '+gradeLabel.toUpperCase();
         gradeEl.style.color=gc;
       }
       var gradeRing=document.getElementById('pc-badge-grade-ring');
@@ -29668,6 +29710,58 @@ async function openStatRanking(metric){
 // Ligne de classement réutilisée par tous les classements (stat, pays).
 // valStr = valeur déjà formatée, valCol = couleur de la valeur, modalId = modale à fermer
 // si on clique sur le pseudo (Premium) pour ouvrir la Player Card.
+/* ── INDEX COUREUR (table player_index, lecture seule) ── */
+var _indexRows=null, _indexRowsAt=0, _indexShown=40;
+async function loadPcIndex(uid){
+  var el=document.getElementById('pc-badge-index');
+  if(!el) return;
+  if(el.dataset.uid!==String(uid||'')){ el.dataset.uid=String(uid||''); el.textContent='—'; }
+  if(!uid) return;
+  var res=await supabaseClient.from('player_index').select('idx').eq('player_id',uid).maybeSingle();
+  if(el.dataset.uid!==String(uid)) return; // on a changé de fiche entre-temps
+  el.textContent=(res.data&&res.data.idx)||'—';
+}
+async function openIndexModal(){
+  var val=document.getElementById('index-value'), box=document.getElementById('index-rank-box'), lock=document.getElementById('index-lock'), tbody=document.getElementById('index-tbody');
+  var el=document.getElementById('pc-badge-index');
+  var v=el?el.textContent:'—';
+  var who=window.__viewedPlayer?escapeHtml(window.__viewedPlayer.name||''):t('idx.yours');
+  val.innerHTML=(v==='—')
+    ? '<div style="font-size:.8rem;color:var(--muted2)">'+t('idx.none')+'</div>'
+    : '<div style="font-size:.72rem;color:var(--muted2)">'+who+'</div><div style="font-family:Rajdhani,sans-serif;font-weight:700;font-size:2.6rem;line-height:1;color:#38beff">'+v+'</div>';
+  var prem=isPremium();
+  box.style.display=prem?'':'none';
+  lock.style.display=prem?'none':'';
+  openModal('index-modal');
+  if(!prem) return;
+  if(!_indexRows||Date.now()-_indexRowsAt>180000){
+    tbody.innerHTML='<tr><td colspan="4" style="text-align:center;padding:1rem;color:var(--muted2)">…</td></tr>';
+    var all=[];
+    for(var from=0;;from+=1000){
+      var res=await supabaseClient.from('player_index').select('idx, players(id,username,grade,avatar)').order('idx',{ascending:false}).order('player_id').range(from,from+999);
+      if(res.error){ tbody.innerHTML='<tr><td colspan="4" style="color:#f66;font-size:.8rem;padding:.5rem">'+t('idx.error')+'</td></tr>'; return; }
+      all=all.concat(res.data||[]);
+      if(!res.data||res.data.length<1000) break;
+    }
+    _indexRows=all.filter(function(r){return r.players;});
+    _indexRowsAt=Date.now();
+  }
+  _indexShown=40;
+  var mine=currentUser?_indexRows.findIndex(function(r){return r.players.id===currentUser.id;}):-1;
+  if(mine>=0) _indexShown=Math.max(40,mine+10);
+  _paintIndexRows();
+  var sc=document.getElementById('index-scroll');
+  sc.scrollTop=0;
+  sc.onscroll=function(){ if(_indexShown<_indexRows.length && sc.scrollTop+sc.clientHeight>=sc.scrollHeight-120){ _indexShown+=40; _paintIndexRows(); } };
+  if(mine>=0) setTimeout(function(){ var r=tbody.querySelector('#country-me-row'); if(r) sc.scrollTop=Math.max(0,sc.scrollTop+(r.getBoundingClientRect().top-sc.getBoundingClientRect().top)-sc.clientHeight/2+r.offsetHeight/2); },50);
+}
+function _paintIndexRows(){
+  var tbody=document.getElementById('index-tbody'); if(!tbody) return;
+  // _rankRowHtml pose id="country-me-row" sur ma ligne : retirer celui de la League des Nations.
+  var old=document.querySelector('#country-tbody #country-me-row'); if(old) old.removeAttribute('id');
+  tbody.innerHTML=_indexRows.slice(0,_indexShown).map(function(r,i){return _rankRowHtml(r.players,i,String(r.idx),'#38beff','index-modal',{avatar:true,frame:true});}).join('');
+}
+
 function _rankRowHtml(p,i,valStr,valCol,modalId,opts){
   opts=opts||{};
   var isMe=p.id===(currentUser?currentUser.id:null);
