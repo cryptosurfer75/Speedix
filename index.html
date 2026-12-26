@@ -24621,6 +24621,9 @@ async function renderTeams(){
     if(_aggRes.error) throw _aggRes.error;
     var ptsByPlayer={};
     (_aggRes.data||[]).forEach(function(r){ ptsByPlayer[r.player_id]=r.total_points||0; });
+    // Index moyen par team (3e ligne du classement). En cas d'échec, la ligne reste vide.
+    var _idxByTeam={};
+    try{ var _idxRes=await rpcShared('team_index_avg',{}); (_idxRes.data||[]).forEach(function(r){ _idxByTeam[r.team_id]=r.moyenne; }); }catch(e){}
     var ptsBeforeJoinByPlayer={};
     (_pbjRes.data||[]).forEach(function(r){ ptsBeforeJoinByPlayer[r.player_id]=r.pts_before||0; });
 
@@ -24770,6 +24773,7 @@ async function renderTeams(){
             // d'une team paraît plus ou moins "resserré" qu'une autre selon ses chiffres.
             +'<div class="team-pts-val" style="font-size:1.1rem;color:var(--gold)">'+tabularPts(t._score||0)+'</div>'
             +'<div style="font-size:.6rem;color:var(--text);margin-top:1px">pts · base '+tabularPts(t._base||0)+'</div>'
+            +(_idxByTeam[t.id]?'<div style="font-family:\'Rajdhani\',sans-serif;font-weight:700;font-size:.85rem;line-height:1.1;color:var(--cyan)" title="Index">'+tabularPts(_idxByTeam[t.id])+'</div>':'')
           +'</div>'
         +'</div>';
       }).join('');
