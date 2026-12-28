@@ -7604,7 +7604,15 @@ const I18N = {
     'sp.date': 'Vendredi 1er janvier, de 0h à minuit',
     'sp.each': 'KM CHACUN',
     'sp.joinLate': 'Tu as rejoint la team après le départ du défi : tu ne peux pas jouer cette fois.',
-    'sp.open': 'Ouvrir mon inscription',
+    'sp.open': 'Participer',
+    'sp.solo': 'Courir en solo 🔒',
+    'sp.soloHint': 'Participer : tu fais équipe avec un coéquipier inscrit. Solo : personne ne peut te rejoindre.',
+    'sp.lock': '🔒 Fermer mon groupe',
+    'sp.unlock': 'Ouvrir mon groupe',
+    'sp.lockedMsg': 'Ton groupe est fermé : personne ne peut te rejoindre. {km} km à courir chacun.',
+    'sp.isLocked': '🔒 Groupe fermé',
+    'sp.lockedOk': '🔒 Groupe fermé',
+    'sp.unlockedOk': 'Groupe ouvert',
     'sp.done': '<b style="color:var(--green)">🏁 Ta part est validée !</b> Récompense le 2 janvier si tout ton groupe fait sa part.',
     'sp.free1': '<b style="color:var(--gold)">1 place libre</b> dans ton groupe. Tu peux aussi le faire tel quel.',
     'sp.free': '<b style="color:var(--gold)">{n} places libres</b> dans ton groupe. Tu peux aussi le faire tel quel.',
@@ -7616,7 +7624,7 @@ const I18N = {
     'sp.join': 'Rejoindre',
     'sp.teamGroups': 'LES GROUPES DE MA TEAM',
     'sp.noTeam': 'Aucune team engagée pour l\'instant.',
-    'sp.r1': '• Ouvre ton inscription : <b style="color:var(--text)">2 coéquipiers</b> peuvent te rejoindre.',
+    'sp.r1': '• « Participer » te place avec un coéquipier inscrit (<b style="color:var(--text)">3 maximum</b>). Ferme ton groupe 🔒 pour rester seul ou à deux.',
     'sp.r2': '• Solo <b style="color:var(--text)">27 km</b> · à deux <b style="color:var(--text)">13,5 km</b> chacun · à trois <b style="color:var(--text)">9 km</b> chacun.',
     'sp.r3': '• En une ou plusieurs sorties. Tout le groupe doit faire sa part.',
     'sp.r4': '• Plus de <b style="color:var(--text)">13,5 km</b> déjà courus : plus de duo. Plus de <b style="color:var(--text)">9 km</b> : plus de trio.',
@@ -8495,7 +8503,15 @@ const I18N = {
     'sp.date': 'Friday 1 January, midnight to midnight (Paris time)',
     'sp.each': 'KM EACH',
     'sp.joinLate': 'You joined the team after the challenge started: you can\'t play this time.',
-    'sp.open': 'Open my entry',
+    'sp.open': 'Take part',
+    'sp.solo': 'Run solo 🔒',
+    'sp.soloHint': 'Take part: you team up with a signed-up teammate. Solo: nobody can join you.',
+    'sp.lock': '🔒 Close my group',
+    'sp.unlock': 'Open my group',
+    'sp.lockedMsg': 'Your group is closed: nobody can join you. {km} km each.',
+    'sp.isLocked': '🔒 Closed group',
+    'sp.lockedOk': '🔒 Group closed',
+    'sp.unlockedOk': 'Group open',
     'sp.done': '<b style="color:var(--green)">🏁 Your share is done!</b> Reward on 2 January if your whole group does theirs.',
     'sp.free1': '<b style="color:var(--gold)">1 free spot</b> in your group. You can also do it as it is.',
     'sp.free': '<b style="color:var(--gold)">{n} free spots</b> in your group. You can also do it as it is.',
@@ -8507,7 +8523,7 @@ const I18N = {
     'sp.join': 'Join',
     'sp.teamGroups': 'MY TEAM\'S GROUPS',
     'sp.noTeam': 'No team in yet.',
-    'sp.r1': '• Open your entry: <b style="color:var(--text)">2 teammates</b> can join you.',
+    'sp.r1': '• “Take part” puts you with a signed-up teammate (<b style="color:var(--text)">3 max</b>). Close your group 🔒 to stay solo or in pairs.',
     'sp.r2': '• Solo <b style="color:var(--text)">27 km</b> · two runners <b style="color:var(--text)">13.5 km</b> each · three runners <b style="color:var(--text)">9 km</b> each.',
     'sp.r3': '• In one or several runs. Everyone in the group must do their share.',
     'sp.r4': '• More than <b style="color:var(--text)">13.5 km</b> already run: no more duo. More than <b style="color:var(--text)">9 km</b>: no more trio.',
@@ -23602,7 +23618,7 @@ function _squadCompute(g,minKm){
 }
 async function _buildSquadData(edition,teamId){
   var qs=await Promise.all([
-    supabaseClient.from('team_squads').select('id,team_id,level,created_by').eq('edition_id',edition.id),
+    supabaseClient.from('team_squads').select('*').eq('edition_id',edition.id),
     supabaseClient.from('team_squad_members').select('squad_id,player_id,created_at').eq('edition_id',edition.id).order('created_at',{ascending:true}),
     supabaseClient.from('team_members').select('player_id,joined_at').eq('team_id',teamId).eq('player_id',currentUser.id)
   ]);
@@ -23625,7 +23641,7 @@ async function _buildSquadData(edition,teamId){
       var pi=info[m.player_id]||{};
       return {pid:m.player_id,name:pi.username||'RP',nat:pi.nat||null,avatar:pi.avatar||null,status:'accepted',km:kmBy[m.player_id]||0};
     });
-    var g={id:s.id,tid:s.team_id,team:teamById[s.team_id],lv:_squadLevel(s.level),members:ms};
+    var g={id:s.id,locked:!!s.locked,tid:s.team_id,team:teamById[s.team_id],lv:_squadLevel(s.level),members:ms};
     _squadCompute(g,minKm);
     return g;
   });
@@ -23883,7 +23899,7 @@ function _splitTeamScore(t,goal){
 function _splitRankGroups(groups){
   return groups.slice().sort(function(a,b){return (b.reached-a.reached)||(a.members.length-b.members.length);}).map(function(g){
     return '<div style="display:flex;align-items:center;gap:.55rem;padding:.35rem 0;border-top:1px solid rgba(255,255,255,.08)">'
-      +'<span style="flex-shrink:0;width:2.9rem;font-family:\'Bebas Neue\',sans-serif;font-size:.95rem;letter-spacing:1.5px;color:'+(g.reached?'var(--green)':'var(--text)')+'">'+['SOLO','DUO','TRIO'][g.members.length-1]+'</span>'
+      +'<span style="flex-shrink:0;width:2.9rem;font-family:\'Bebas Neue\',sans-serif;font-size:.95rem;letter-spacing:1.5px;color:'+(g.reached?'var(--green)':'var(--text)')+'">'+['SOLO','DUO','TRIO'][g.members.length-1]+(g.locked&&g.members.length<3?' 🔒':'')+'</span>'
       +'<div style="flex:1;min-width:0">'+g.members.map(function(m){
         return '<div style="display:flex;align-items:center;justify-content:space-between;gap:.4rem;padding:.1rem 0">'
           +_squadMemberLine(m,m.pid===currentUser.id?'var(--gold)':'var(--text)')
@@ -23940,19 +23956,23 @@ function _teamChallengeSplitBody(c){
     var join='', msg='', open='';
     if(!my){
       if(!s.meEligible) msg=_r5T('sp.joinLate');
-      else if(!ended) open='<div style="margin-bottom:.6rem">'+_squadBtn(_r5T('sp.open'),'splitJoin(null)')+'</div>';
+      else if(!ended) open='<div style="margin-bottom:.6rem">'+_squadBtn(_r5T('sp.open'),'splitJoin(null)')
+        +'<div style="margin-top:.4rem">'+_squadBtn(_r5T('sp.solo'),'splitJoin(null,true)')+'</div>'
+        +'<div style="text-align:center;margin-top:.35rem;font-size:.68rem;color:var(--muted2);line-height:1.45">'+_r5T('sp.soloHint')+'</div></div>';
     } else {
       var free=3-my.members.length;
       if(my.reached) msg=_r5T('sp.done');
+      else if(free>0 && my.locked) msg=_r5T('sp.lockedMsg',{km:_splitKm(my.share)});
       else if(free>0 && my.members.every(function(m){return m.km<=s.goal/(my.members.length+1)+1e-9;})) msg=_r5T(free>1?'sp.free':'sp.free1',{n:free});
       else if(free>0) msg=_r5T('sp.noMore',{km:_splitKm(my.share)});
       else msg=_r5T('sp.full',{km:_splitKm(my.share)});
-      join=_splitGroupCard(my,(!ended && !my.started)?'<div style="text-align:center;margin-top:.4rem"><span onclick="splitLeave(\''+my.id+'\')" style="cursor:pointer;font-size:.7rem;color:var(--muted2);text-decoration:underline">'+_r5T('sp.leave')+'</span></div>':'');
+      join=_splitGroupCard(my,((!ended && free>0)?'<div style="text-align:center;margin-top:.45rem">'+_squadBtn(_r5T(my.locked?'sp.unlock':'sp.lock'),'splitLock(\''+my.id+'\','+(!my.locked)+')',null,true)+'</div>':'')+((!ended && !my.started)?'<div style="text-align:center;margin-top:.4rem"><span onclick="splitLeave(\''+my.id+'\')" style="cursor:pointer;font-size:.7rem;color:var(--muted2);text-decoration:underline">'+_r5T('sp.leave')+'</span></div>':''));
     }
     var list=others.map(function(g){
       // Rejoignable tant que personne (membres et moi) n'a dépassé la part qu'aurait le groupe avec un RP de plus.
       var can=!my && s.meEligible && !ended && g.members.length<3, foot='';
-      if(can){
+      if(g.locked && g.members.length<3){ foot='<div style="text-align:center;margin-top:.3rem;font-size:.66rem;color:var(--muted2)">'+_r5T('sp.isLocked')+'</div>'; }
+      else if(can){
         var next=s.goal/(g.members.length+1);
         var tooFar=g.members.some(function(m){return m.km>next+1e-9;});
         foot=(tooFar||s.myKm>next+1e-9)
@@ -23984,13 +24004,19 @@ function _teamChallengeSplitBody(c){
 // Messages d'erreur de split_join / split_leave (renvoyés en français par la base) -> langue du RP.
 function _splitErr(error,fallback){
   var m=(error&&error.message)||'';
-  var k=/complet/.test(m)?'sp.errFull':/déjà courus/.test(m)?'sp.errRun':/déjà dans un groupe/.test(m)?'sp.errIn':/figé/.test(m)?'sp.errLocked':fallback;
+  var k=/fermé/.test(m)?'sp.isLocked':/complet/.test(m)?'sp.errFull':/déjà courus/.test(m)?'sp.errRun':/déjà dans un groupe/.test(m)?'sp.errIn':/figé/.test(m)?'sp.errLocked':fallback;
   return _r5T(k);
 }
-async function splitJoin(squadId){
+async function splitJoin(squadId,solo){
   var c=_teamChallengeCache; if(!c||!c.edition) return;
-  var {error}=await supabaseClient.rpc('split_join',{p_edition:c.edition.id,p_squad:squadId||null});
+  var {error}=await supabaseClient.rpc('split_join',{p_edition:c.edition.id,p_squad:squadId||null,p_solo:!!solo});
   showToast(error?'⚠️ '+_splitErr(error,'sp.cantJoin'):_r5T('sp.saved'));
+  await openTeamWeekendChallenge();
+  _teamChallengeTab='mine'; _renderTeamChallengeModal();
+}
+async function splitLock(id,locked){
+  var {error}=await supabaseClient.rpc('split_lock',{p_squad:id,p_locked:locked});
+  showToast(error?'⚠️ '+_splitErr(error,'sp.cantJoin'):_r5T(locked?'sp.lockedOk':'sp.unlockedOk'));
   await openTeamWeekendChallenge();
   _teamChallengeTab='mine'; _renderTeamChallengeModal();
 }
