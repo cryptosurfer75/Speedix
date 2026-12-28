@@ -23899,7 +23899,7 @@ function _splitTeamScore(t,goal){
 function _splitRankGroups(groups){
   return groups.slice().sort(function(a,b){return (b.reached-a.reached)||(a.members.length-b.members.length);}).map(function(g){
     return '<div style="display:flex;align-items:center;gap:.55rem;padding:.35rem 0;border-top:1px solid rgba(255,255,255,.08)">'
-      +'<span style="flex-shrink:0;width:2.9rem;font-family:\'Bebas Neue\',sans-serif;font-size:.95rem;letter-spacing:1.5px;color:'+(g.reached?'var(--green)':'var(--text)')+'">'+['SOLO','DUO','TRIO'][g.members.length-1]+(g.locked&&g.members.length<3?'<br>🔒':'')+'</span>'
+      +'<span style="flex-shrink:0;width:2.9rem;font-family:\'Bebas Neue\',sans-serif;font-size:.95rem;letter-spacing:1.5px;color:'+(g.reached?'var(--green)':'var(--text)')+'">'+['SOLO','DUO','TRIO'][g.members.length-1]+(g.locked||g.members.length>=3?'<br>🔒':'')+'</span>'
       +'<div style="flex:1;min-width:0">'+g.members.map(function(m){
         return '<div style="display:flex;align-items:center;justify-content:space-between;gap:.4rem;padding:.1rem 0">'
           +_squadMemberLine(m,m.pid===currentUser.id?'var(--gold)':'var(--text)')
