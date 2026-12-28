@@ -23763,6 +23763,148 @@ async function squadLeave(id){
   _teamChallengeTab='mine'; _renderTeamChallengeModal();
 }
 
+// ──────────────────────────────────────────────────────────────────────────
+// Défi « 27 KM À PARTAGER » (2026-12-28, metric 'split'). MIROIR de _resolve_split_edition() /
+// split_reward() en base (supabase/sql/2026-12-28-defi-27km-partage.sql) -- garder
+// synchro. Groupe de 1 à 3, chacun fait goal_km / nb de membres ; classement = nb de groupes réussis.
+// ──────────────────────────────────────────────────────────────────────────
+var _SPLIT_REWARDS={1:{rpc:2700,nyx:10},2:{rpc:1350,nyx:5},3:{rpc:900,nyx:3}};
+function _splitKm(v){ return String(Math.round(v*10)/10).replace('.',','); }
+async function _buildSplitData(edition,teamId){
+  var data=await _buildSquadData(edition,teamId); // mêmes tables que le Duo/Trio
+  var goal=Number(edition.goal_km);
+  var {data:myRuns}=await supabaseClient.from('runs').select('distance').eq('player_id',currentUser.id)
+    .gte('run_date',edition.start_at).lt('run_date',edition.end_at);
+  data.myKm=(myRuns||[]).reduce(function(a,r){return a+(r.distance||0);},0);
+  data.squads.forEach(function(g){
+    var n=g.members.length;
+    g.share=n?goal/n:goal;
+    g.total=g.members.reduce(function(a,m){return a+m.km;},0);
+    g.started=g.members.some(function(m){return m.km>0;});
+    g.reached=n>0 && g.members.every(function(m){return m.km>=g.share-1e-9;});
+  });
+  var tIds=Array.from(new Set(data.squads.map(function(g){return g.tid;}).concat([teamId])));
+  data.goal=goal;
+  data.teams=tIds.map(function(tid){
+    var groups=data.squads.filter(function(g){return g.tid===tid;});
+    return {tid:tid,team:groups.length?groups[0].team:data.allTeamsStats[0].team,
+      engaged:groups.reduce(function(a,g){return a+g.members.length;},0),
+      done:groups.filter(function(g){return g.reached;}).length};
+  }).sort(function(a,b){return (b.done-a.done)||(b.engaged-a.engaged);});
+  return data;
+}
+function _splitTeamScore(t,goal){
+  return '<div style="display:flex;align-items:baseline;justify-content:space-between;gap:.4rem">'
+    +'<span style="font-family:\'Bebas Neue\',sans-serif;font-size:1.25rem;letter-spacing:1.5px;color:'+(t.done?'var(--green)':'var(--text)')+'">'+t.done+' × '+_splitKm(goal)+' KM</span>'
+    +'<span style="font-size:.66rem;font-family:Space Mono,monospace;color:var(--muted2)">'+t.engaged+' RP engagé'+(t.engaged>1?'s':'')+'</span>'
+  +'</div>';
+}
+function _splitGroupCard(g,action){
+  var n=g.members.length, rw=_SPLIT_REWARDS[n]||_SPLIT_REWARDS[3];
+  var mine=g.members.some(function(m){return m.pid===currentUser.id;});
+  return '<div style="padding:.5rem .6rem;border-radius:8px;border:1.5px solid '+(mine?'rgba(255,255,255,.65)':'rgba(255,255,255,.28)')+';background:#0c0f1a;margin-bottom:.45rem">'
+    +'<div style="display:flex;align-items:baseline;justify-content:space-between;gap:.4rem;margin-bottom:.3rem">'
+      +'<span style="font-family:\'Bebas Neue\',sans-serif;font-size:1.05rem;letter-spacing:1.5px;color:'+(g.reached?'var(--green)':'var(--text)')+'">'+n+'/3 · '+_splitKm(g.share)+' KM CHACUN'+(g.reached?' ✓':'')+'</span>'
+      +'<span style="font-size:.64rem;font-family:Space Mono,monospace;flex-shrink:0"><span style="color:var(--gold)">+'+rw.rpc+' RPC</span> <span style="color:var(--green)">+'+rw.nyx+' 💎</span></span>'
+    +'</div>'
+    +g.members.map(function(m){
+      return '<div style="display:flex;align-items:center;justify-content:space-between;gap:.4rem;padding:.15rem 0">'
+        +_squadMemberLine(m,m.pid===currentUser.id?'var(--gold)':'var(--text)')
+        +'<span style="flex-shrink:0;font-family:Space Mono,monospace;font-size:.68rem;color:'+(m.km>=g.share-1e-9?'var(--green)':'var(--text)')+'">'+_splitKm(m.km)+' / '+_splitKm(g.share)+' km</span></div>';
+    }).join('')
+    +(action||'')
+  +'</div>';
+}
+function _teamChallengeSplitBody(c){
+  var ed=c.edition, s=c.squad;
+  if(!ed||!s) return '';
+  var myTeam=s.teams.find(function(t){return t.tid===c.myTeamId;});
+  var ended=Date.now()>=new Date(ed.end_at).getTime();
+  var head='<div style="text-align:center;margin-bottom:.6rem">'
+      +'<div style="font-family:\'Bebas Neue\',sans-serif;font-size:1.5rem;letter-spacing:3px;color:var(--text)">20<span style="color:var(--gold)">'+_splitKm(s.goal)+'</span> KM DU NOUVEL AN</div>'
+      +'<span style="color:var(--muted2);font-size:.68rem">Vendredi 1er janvier, de 0h à minuit</span>'
+    +'</div>';
+
+  if(_teamChallengeTab==='ranking'){
+    return head+'<div id="tc-ranking-scroll" style="max-height:52vh;overflow-y:auto">'
+      +s.teams.filter(function(t){return t.team&&t.engaged>0;}).map(function(t,i){
+        return '<div style="padding:.5rem .6rem;border-radius:6px;border:1.5px solid '+(t.tid===c.myTeamId?'rgba(255,255,255,.65)':'rgba(255,255,255,.28)')+';background:var(--bg2);margin-bottom:.4rem">'
+          +'<div style="display:flex;align-items:center;gap:.5rem;margin-bottom:.35rem;font-size:.8rem">'
+            +'<span style="color:var(--muted2);font-family:Space Mono,monospace">'+(1+s.teams.filter(function(o){return o.done>t.done;}).length)+'</span>'
+            +_teamChallengeBlasonHtml(t.team,24)
+            +'<span style="font-weight:700;text-transform:uppercase;color:'+_teamNameColor(t.team.color||'var(--muted2)')+'">'+escapeHtml(t.team.name)+'</span>'
+          +'</div>'+_splitTeamScore(t,s.goal)+'</div>';
+      }).join('')
+      +(s.teams.some(function(t){return t.engaged>0;})?'':'<div style="text-align:center;color:var(--muted2);font-size:.78rem;padding:1rem">Aucune team engagée pour l\'instant.</div>')
+      +'</div>';
+  }
+
+  if(_teamChallengeTab==='mine'){
+    var my=s.mySquad;
+    var teamBox=myTeam?'<div style="margin-bottom:.7rem">'+_splitTeamScore(myTeam,s.goal)+'</div>':'';
+    var others=s.squads.filter(function(g){return g.tid===c.myTeamId && g!==my;});
+    var join='', msg='', open='';
+    if(!my){
+      if(!s.meEligible) msg='Tu as rejoint la team après le départ du défi : tu ne peux pas jouer cette fois.';
+      else if(!ended) open='<div style="margin-bottom:.6rem">'+_squadBtn('Ouvrir mon inscription','splitJoin(null)')+'</div>';
+    } else {
+      var free=3-my.members.length;
+      if(my.reached) msg='<b style="color:var(--green)">🏁 Ta part est validée !</b> Récompense le 2 janvier si tout ton groupe fait sa part.';
+      else if(free>0 && my.members.every(function(m){return m.km<=s.goal/(my.members.length+1)+1e-9;})) msg='<b style="color:var(--gold)">'+free+' place'+(free>1?'s':'')+' libre'+(free>1?'s':'')+'</b> dans ton groupe. Tu peux aussi le faire tel quel.';
+      else if(free>0) msg='Plus de nouvel arrivant : chacun doit faire <b style="color:var(--gold)">'+_splitKm(my.share)+' km</b>.';
+      else msg='Ton groupe est complet : <b style="color:var(--gold)">'+_splitKm(my.share)+' km</b> chacun.';
+      join=_splitGroupCard(my,(!ended && !my.started)?'<div style="text-align:center;margin-top:.4rem"><span onclick="splitLeave(\''+my.id+'\')" style="cursor:pointer;font-size:.7rem;color:var(--muted2);text-decoration:underline">Quitter mon groupe</span></div>':'');
+    }
+    var list=others.map(function(g){
+      // Rejoignable tant que personne (membres et moi) n'a dépassé la part qu'aurait le groupe avec un RP de plus.
+      var can=!my && s.meEligible && !ended && g.members.length<3, foot='';
+      if(can){
+        var next=s.goal/(g.members.length+1);
+        var tooFar=g.members.some(function(m){return m.km>next+1e-9;});
+        foot=(tooFar||s.myKm>next+1e-9)
+          ?'<div style="text-align:center;margin-top:.3rem;font-size:.66rem;color:var(--muted2)">Fermé : '+(tooFar?'ce groupe a':'tu as')+' déjà couru plus de '+_splitKm(next)+' km</div>'
+          :'<div style="text-align:center;margin-top:.3rem">'+_squadBtn('Rejoindre','splitJoin(\''+g.id+'\')',null,true)+'</div>';
+      }
+      return _splitGroupCard(g,foot);
+    }).join('');
+    return head+teamBox
+      +'<div style="max-height:max(180px,calc(85vh - 340px));overflow-y:auto">'
+      +(msg?'<div style="padding:.55rem .7rem;border-radius:9px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.3);font-size:.76rem;line-height:1.45;color:var(--text);margin-bottom:.6rem;text-align:center">'+msg+'</div>':'')
+      +open+join
+      +(list?'<div style="font-family:\'Bebas Neue\',sans-serif;font-size:1.05rem;letter-spacing:2px;color:var(--text);margin:.5rem 0 .35rem">LES GROUPES DE MA TEAM</div>'+list:'')
+      +'</div>';
+  }
+
+  var rules='<div style="padding:.6rem .65rem;border-radius:7px;background:rgba(255,255,255,.03);border:1px solid rgba(255,255,255,.3);font-size:.7rem;color:var(--muted2);line-height:1.7;margin-bottom:.6rem">'
+    +'<div>• Ouvre ton inscription : <b style="color:var(--text)">2 coéquipiers</b> peuvent te rejoindre.</div>'
+    +'<div>• Solo <b style="color:var(--text)">27 km</b> · à deux <b style="color:var(--text)">13,5 km</b> chacun · à trois <b style="color:var(--text)">9 km</b> chacun.</div>'
+    +'<div>• En une ou plusieurs sorties. Tout le groupe doit faire sa part.</div>'
+    +'<div>• Plus de <b style="color:var(--text)">13,5 km</b> déjà courus : plus de duo. Plus de <b style="color:var(--text)">9 km</b> : plus de trio.</div>'
+    +'<div>• Dès qu\'un membre a couru, on ne quitte plus le groupe.</div>'
+    +'<div>• Classement : la team qui réussit <b style="color:var(--text)">le plus de fois les 27 km</b> en équipe.'+(ed.bonus_top_team_nyx>0?' La 1re gagne <b style="color:var(--green)">+'+ed.bonus_top_team_nyx+' NYX</b> par RP ayant réussi.':'')+'</div>'
+    +'<div style="margin-top:.35rem">Récompense par RP : solo <b style="color:var(--gold)">2700 RPC</b> + <b style="color:var(--green)">10 NYX</b> · duo <b style="color:var(--gold)">1350</b> + <b style="color:var(--green)">5</b> · trio <b style="color:var(--gold)">900</b> + <b style="color:var(--green)">3</b>.</div>'
+  +'</div>';
+  var cta='';
+  if(!s.meEligible) cta='<div style="text-align:center;font-size:.76rem;color:var(--muted2);padding:.4rem">Tu as rejoint la team après le départ du défi : tu ne comptes pas cette fois.</div>';
+  else if(s.mySquad) cta='<div style="text-align:center;font-size:.8rem;color:var(--green);font-weight:700;padding:.3rem">✓ Tu es inscrit (voir « Mon groupe »)</div>';
+  else if(!ended) cta=_squadBtn('Participer','squadGoMine()');
+  return head+rules+cta;
+}
+async function splitJoin(squadId){
+  var c=_teamChallengeCache; if(!c||!c.edition) return;
+  var {error}=await supabaseClient.rpc('split_join',{p_edition:c.edition.id,p_squad:squadId||null});
+  showToast(error?'⚠️ '+(error.message||'Impossible de rejoindre'):'✅ Inscription enregistrée !');
+  await openTeamWeekendChallenge();
+  _teamChallengeTab='mine'; _renderTeamChallengeModal();
+}
+async function splitLeave(id){
+  if(!confirm('Quitter ce groupe ? Ta place sera libérée.')) return;
+  var {error}=await supabaseClient.rpc('split_leave',{p_squad:id});
+  showToast(error?'⚠️ '+(error.message||'Erreur'):'Tu as quitté le groupe.');
+  await openTeamWeekendChallenge();
+  _teamChallengeTab='mine'; _renderTeamChallengeModal();
+}
+
 async function openTeamWeekendChallenge(){
   if(!currentUser){ showToast('Connecte-toi pour participer.'); return; }
   var {data:myMembership}=await supabaseClient.from('team_members')
@@ -23814,6 +23956,10 @@ async function openTeamWeekendChallenge(){
   var squadData=null;
   if(edition && edition.metric==='squad'){
     squadData=await _buildSquadData(edition,teamId);
+    allTeamsStats=squadData.allTeamsStats; capKm=Infinity;
+  }
+  if(edition && edition.metric==='split'){
+    squadData=await _buildSplitData(edition,teamId);
     allTeamsStats=squadData.allTeamsStats; capKm=Infinity;
   }
   var relayData=null;
@@ -23926,7 +24072,7 @@ async function openTeamWeekendChallenge(){
 // onglet actuel et voit juste le message d'incitation standard du jeu.
 function switchTeamChallengeTab(tab){
   if(tab==='ranking' && !isPremium()){
-    showPremiumGate((_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='baton')?t('bt.premium'):(_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='relay5k')?t('r5.premium'):(_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='squad')?'Le classement des duos et des trios est réservé au Premium.':(_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='participation')?'La progression de toutes les teams est réservée au Premium.':'Le classement de toutes les teams est réservé au Premium.');
+    showPremiumGate((_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='baton')?t('bt.premium'):(_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='relay5k')?t('r5.premium'):(_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='squad')?'Le classement des duos et des trios est réservé au Premium.':(_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='split')?'La progression de toutes les teams est réservée au Premium.':(_teamChallengeCache&&_teamChallengeCache.edition&&_teamChallengeCache.edition.metric==='participation')?'La progression de toutes les teams est réservée au Premium.':'Le classement de toutes les teams est réservé au Premium.');
     return;
   }
   _teamChallengeTab=tab;
@@ -24042,7 +24188,7 @@ function _renderTeamChallengeModal(){
           +'<span style="color:var(--text);font-weight:700">'+(ed?ed.label:'Défi collectif')+'</span>'
           +'<span style="color:'+col+';font-weight:700">'+(ok?'✓ Réussi':'✗ Échec')+'</span>'
         +'</div>'
-        +'<div style="color:var(--muted2);font-family:Space Mono,monospace">'+dates+' · '+(ed&&ed.metric==='relay5k'?_r5T('r5.history',{n:Math.round(r.total_km/5),p:r.participants_count}):ed&&ed.metric==='baton'?(_tcFmtKm(r.total_km)+' km · '+r.participants_count+' RP'):ed&&ed.metric==='participation'?(r.total_km+' / '+r.participants_count+' RP au départ'):((ed&&ed.metric==='effort')?(_tcFmtKm(r.total_km)+' km'):((ed?_tcFmt(ed,r.total_km)+' / '+_tcFmt(ed,ed.goal_km):Number(r.total_km).toFixed(1)+' km'))+' · '+r.participants_count+' RP inscrits'))+'</div>'
+        +'<div style="color:var(--muted2);font-family:Space Mono,monospace">'+dates+' · '+(ed&&ed.metric==='relay5k'?_r5T('r5.history',{n:Math.round(r.total_km/5),p:r.participants_count}):ed&&ed.metric==='baton'?(_tcFmtKm(r.total_km)+' km · '+r.participants_count+' RP'):ed&&ed.metric==='split'?(Math.round(r.total_km/ed.goal_km)+' × '+_tcFmtKm(ed.goal_km)+' km · '+r.participants_count+' RP validés'):ed&&ed.metric==='participation'?(r.total_km+' / '+r.participants_count+' RP au départ'):((ed&&ed.metric==='effort')?(_tcFmtKm(r.total_km)+' km'):((ed?_tcFmt(ed,r.total_km)+' / '+_tcFmt(ed,ed.goal_km):Number(r.total_km).toFixed(1)+' km'))+' · '+r.participants_count+' RP inscrits'))+'</div>'
       +'</div>';
     }).join('');
   }
@@ -24081,9 +24227,10 @@ function _renderTeamChallengeModal(){
   var _isSquad=!!(edition && edition.metric==='squad');
   var _isRelay=!!(edition && edition.metric==='relay5k');
   var _isBaton=!!(edition && edition.metric==='baton');
+  var _isSplit=!!(edition && edition.metric==='split');
   var tabsHtml='<div style="display:flex;gap:.5rem;margin-top:.8rem">'
-    +((_isPart||_isSquad||_isRelay||_isBaton)?_teamChallengeTabBtn('intro','Règles',false):'')
-    +_teamChallengeTabBtn('mine',_isSquad?'Mon groupe':'Ma team',false)
+    +((_isPart||_isSquad||_isRelay||_isBaton||_isSplit)?_teamChallengeTabBtn('intro','Règles',false):'')
+    +_teamChallengeTabBtn('mine',(_isSquad||_isSplit)?'Mon groupe':'Ma team',false)
     +(_isPart?_teamChallengeTabBtn('ranking','Progression',!isPremium()):(_isRelay?_teamChallengeTabBtn('ranking',t('r5.tab.rank'),!isPremium()):_teamChallengeTabBtn('ranking','Classement',!isPremium())))
     +'</div>';
 
@@ -24129,7 +24276,9 @@ function _renderTeamChallengeModal(){
 
   var bodyHtml='';
 
-  if(_isSquad){
+  if(_isSplit){
+    bodyHtml=_teamChallengeSplitBody(c);
+  } else if(_isSquad){
     bodyHtml=_teamChallengeSquadBody(c);
   } else if(_isRelay){
     bodyHtml=_teamChallengeRelayBody(c);
