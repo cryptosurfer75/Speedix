@@ -21800,7 +21800,7 @@ function _inappCopyFallback(txt){
   try{ var ta=document.createElement('textarea'); ta.value=txt; ta.style.cssText='position:fixed;opacity:0;'; document.body.appendChild(ta); ta.select(); document.execCommand('copy'); ta.remove(); }catch(e){}
 }
 
-function connectStrava(){
+async function connectStrava(){
   if(!currentUser){showToast('⚠️ Connecte-toi d\'abord');return;}
   // Vérifier si déjà connecté
   if(window.__stravaToken){
@@ -21808,6 +21808,19 @@ function connectStrava(){
     return;
   }
   if(!window.__sxInAppAck&&_isInAppBrowser()){ _showInAppBrowserHelp(); return; }
+  // State signé par le serveur : il saura à qui rattacher Strava au retour, même
+  // si ce retour s'ouvre dans un navigateur sans session (cas fréquent sur iPhone).
+  var state=null;
+  try{
+    var sr=await window.fetch(STRAVA_OAUTH_ENDPOINT,{
+      method:'POST',
+      headers:{'Content-Type':'application/json','apikey':supabaseKey,'Authorization':'Bearer '+window.__sessionToken},
+      body:JSON.stringify({action:'state'})
+    });
+    state=(await sr.json()).state;
+  }catch(e){}
+  if(!state){showToast('⚠️ Connexion Strava impossible pour le moment — réessaie');return;}
+  window.__stravaPending=true;
   // OAuth : rediriger vers Strava.
   // Sur mobile (Android/iOS), on utilise l'endpoint /oauth/mobile/authorize :
   // si l'app Strava est installée, elle s'ouvre directement, le RP autorise en 1 clic.
@@ -21824,27 +21837,65 @@ function connectStrava(){
     +'&response_type=code'
     +'&scope=read,activity:read_all'
     +'&approval_prompt=force'
-    +'&state='+currentUser.id;
+    +'&state='+state;
   window.location.href=authUrl;
 }
 
-// Révoque chez Strava une autorisation qu'on n'a PAS pu rattacher à un RP
-// (évite les autorisations "fantômes" qui gonflent le compteur d'athlètes
-// connectés du tableau de bord Strava sans qu'aucun joueur n'ait de token).
-async function _stravaRevokeOrphan(accessToken,refreshToken){
-  if(!accessToken&&!refreshToken) return;
+// Gérer le retour OAuth (code dans l'URL). Le SERVEUR échange le code et
+// enregistre le lien (strava-oauth, action 'link') : ce retour s'ouvre souvent
+// dans un navigateur où le RP n'est pas connecté à SPEEDIX.
+async function handleStravaCallback(){
+  var params=new URLSearchParams(window.location.search);
+  var code=params.get('code');
+  var state=params.get('state');
+  if(!code) return;
+  // Retours COROS / Intervals.icu : state préfixé, gérés par leurs propres handlers.
+  if(state&&/^(coros|intervals)_/.test(state)) return;
+  // Autorisations RÉELLEMENT accordées (le RP peut décocher « Voir tes activités »).
+  var scope=params.get('scope')||'';
+  window.history.replaceState({},'',window.location.pathname);
+  showToast('🔴 Connexion Strava en cours…');
+  var data={};
   try{
-    await window.fetch(STRAVA_OAUTH_ENDPOINT,{
+    var resp=await window.fetch(STRAVA_OAUTH_ENDPOINT,{
       method:'POST',
       headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({action:'deauthorize',access_token:accessToken,refresh_token:refreshToken})
+      body:JSON.stringify({action:'link',code:code,state:state,scope:scope})
     });
+    data=await resp.json();
   }catch(e){}
+  _showStravaResult(data);
+  // Si une session existe ici, on charge tout de suite le lien et les courses.
+  if(data.ok&&await _waitCurrentUser(5000)) loadStravaToken();
 }
 
-// handleStravaCallback() tourne au chargement de la page, AVANT que la session
-// soit restaurée (checkExistingSession) : currentUser est alors vide. On attend
-// donc la session (max 20s) au lieu d'abandonner le token en mémoire.
+// Message qui reste à l'écran (un toast passe trop vite pour quelqu'un qui doit
+// ensuite revenir dans l'appli).
+function _showStravaResult(data){
+  var lang='fr'; try{ lang=localStorage.getItem('speedix_lang')||((navigator.language||'fr').slice(0,2)==='en'?'en':'fr'); }catch(e){}
+  var en=(lang==='en');
+  var msg;
+  if(data.ok) msg=en?'Strava is connected to your account. If you came from the SPEEDIX app, go back to it now.'
+                    :'Strava est connecté à ton compte. Si tu venais de l\'appli SPEEDIX, retourne dedans.';
+  else if(data.error==='scope') msg=en?'Incomplete authorization: try again and keep access to your activities ticked.'
+                    :'Autorisation incomplète : recommence en laissant cochée la case d\'accès à tes activités.';
+  else if(data.error==='duplicate') msg=en?'This Strava account is already linked to another player.'
+                    :'Ce compte Strava est déjà lié à un autre joueur.';
+  else msg=en?'Strava could not be connected. Go back to SPEEDIX and try again.'
+             :'Strava n\'a pas pu être connecté. Retourne dans SPEEDIX et réessaie.';
+  var box=document.createElement('div');
+  box.id='strava-result';
+  box.style.cssText='position:fixed;inset:0;z-index:99999;background:rgba(2,4,8,.92);display:flex;align-items:center;justify-content:center;padding:20px;';
+  var col=data.ok?'#2ddb80':'#fc6c2c';
+  box.innerHTML='<div style="max-width:360px;width:100%;background:#0c0f1a;border:1px solid '+col+';border-radius:14px;padding:22px;color:#e8eaf0;text-align:center;">'
+    +'<div style="font-size:30px;">'+(data.ok?'✅':'⚠️')+'</div>'
+    +'<div style="font-size:15px;line-height:1.5;margin:10px 0;">'+msg+'</div>'
+    +'<button style="width:100%;padding:13px;border-radius:10px;background:#0c0f1a;border:2px solid '+col+';color:'+col+';font-family:inherit;font-size:15px;font-weight:700;cursor:pointer;">OK</button></div>';
+  box.querySelector('button').onclick=function(){ box.remove(); };
+  document.body.appendChild(box);
+}
+
+// handleStravaCallback() tourne avant la restauration de session : on l'attend.
 async function _waitCurrentUser(maxMs){
   var t0=Date.now();
   while(!currentUser&&Date.now()-t0<maxMs){
@@ -21853,156 +21904,19 @@ async function _waitCurrentUser(maxMs){
   return !!currentUser;
 }
 
-// Gérer le retour OAuth (code dans l'URL)
-async function handleStravaCallback(){
-  var params=new URLSearchParams(window.location.search);
-  var code=params.get('code');
-  var state=params.get('state');
-  // Strava renvoie les autorisations RÉELLEMENT accordées dans ce paramètre
-  // (le RP peut décocher "Voir tes activités" dans l'écran de consentement,
-  // même si on a demandé activity:read_all). Sans lecture des activités,
-  // SPEEDIX ne pourra JAMAIS rien importer pour ce compte — on bloque donc
-  // la connexion tout de suite plutôt que de laisser un compte "connecté"
-  // mais inutilisable occuper une place dans le quota Strava.
-  var grantedScope=params.get('scope')||'';
-  if(!code) return;
-  // Retour OAuth COROS (2026-09-15) : state préfixé 'coros_', géré par
-  // handleCorosCallback — ne pas laisser ce code être consommé ici par erreur.
-  if(state&&state.indexOf('coros_')===0) return;
-  // Nettoyer l'URL
-  window.history.replaceState({},'',window.location.pathname);
-  var scopeIncomplet=(grantedScope.indexOf('activity:read')<0);
-  if(!scopeIncomplet) showToast('🔴 Connexion Strava en cours…');
-  var _orphanAccess=null,_orphanRefresh=null; // autorisation créée mais pas encore rattachée à un RP
-  // Échanger le code contre un token via l'Edge Function (secret côté serveur)
-  try{
-    var resp=await window.fetch(STRAVA_OAUTH_ENDPOINT,{
-      method:'POST',
-      headers:{'Content-Type':'application/json'},
-      body:JSON.stringify({code:code, grant_type:'authorization_code'})
-    });
-    var data=await resp.json();
-    if(data.access_token){
-      _orphanAccess=data.access_token; _orphanRefresh=data.refresh_token;
-      // Autorisation incomplète : l'autorisation existe déjà chez Strava (elle
-      // compte dans le quota) mais ne sert à rien -> on la révoque aussitôt.
-      if(scopeIncomplet){
-        await _stravaRevokeOrphan(_orphanAccess,_orphanRefresh);
-        showToast('⚠️ Autorisation incomplète — accepte l\'accès à tes activités pour connecter Strava');
-        return;
-      }
-      // Session pas encore restaurée au retour OAuth : on l'attend.
-      if(!await _waitCurrentUser(20000)){
-        await _stravaRevokeOrphan(_orphanAccess,_orphanRefresh);
-        showToast('⚠️ Connexion Strava annulée — connecte-toi à SPEEDIX puis réessaie');
-        return;
-      }
-      // Le compte connecté doit être celui qui a lancé l'autorisation (state).
-      if(state&&state!==currentUser.id){
-        await _stravaRevokeOrphan(_orphanAccess,_orphanRefresh);
-        showToast('⚠️ Connexion Strava annulée — tu es connecté sur un autre compte, réessaie');
-        return;
-      }
-      window.__stravaToken=data.access_token;
-      window.__stravaRefresh=data.refresh_token;
-      window.__stravaExpires=data.expires_at;
-      var stravaId=data.athlete?data.athlete.id:null;
-      // Anti-triche : vérifier que ce Strava n'est pas déjà lié à un autre RP
-      if(stravaId&&currentUser){
-        var checkResp=await window.fetch(supabaseUrl+'/rest/v1/players?strava_id=eq.'+stravaId+'&id=neq.'+encodeURIComponent(currentUser.id)+'&select=id,username',{
-          headers:{'apikey':supabaseKey,'Authorization':'Bearer '+(window.__sessionToken||supabaseKey),'Accept':'application/json'}
-        });
-        var checkDup=await checkResp.json();
-        if(checkDup&&checkDup.length>0){
-          // On refuse le lien → on révoque aussi l'autorisation qu'on vient de
-          // créer côté Strava (sinon elle reste "fantôme" et gonfle le quota).
-          await _stravaRevokeOrphan(data.access_token,data.refresh_token);
-          window.__stravaToken=null; window.__stravaRefresh=null; window.__stravaExpires=null;
-          showToast('🚫 Ce compte Strava est déjà lié à un autre joueur ('+checkDup[0].username+'). Multi-compte interdit.');
-          return;
-        }
-      }
-      // Exclusivité mutuelle Strava/COROS (2026-09-16) : une montre COROS exporte
-      // souvent déjà vers Strava, donc avoir les 2 connectés fait importer la
-      // même course 2 fois (doublons de points/RPC silencieux, vécu avec
-      // Carotrail/Ciel). On ne bloque jamais l'utilisateur — on bascule
-      // proprement de l'autre côté à la connexion.
-      // ⚠️ Bug corrigé 2026-09-18 : ce handler tourne au chargement de la page,
-      // AVANT que loadCorosToken() (appelé après login, avec 500ms de délai)
-      // ait eu le temps de peupler window.__corosToken — le flag mémoire est
-      // donc quasi toujours vide ici, même si COROS est bien connecté en DB
-      // (vécu avec Carotrail : les 2 sont restés connectés en parallèle). On
-      // vérifie donc la vérité en base plutôt que ce flag mémoire pas fiable.
-      var corosConnected=!!window.__corosToken;
-      if(!corosConnected&&currentUser){
-        try{
-          var corosCheckResp=await window.fetch(supabaseUrl+'/rest/v1/players?id=eq.'+encodeURIComponent(currentUser.id)+'&select=coros_access_token',{
-            headers:{'apikey':supabaseKey,'Authorization':'Bearer '+(window.__sessionToken||supabaseKey),'Accept':'application/json'}
-          });
-          var corosCheckData=await corosCheckResp.json();
-          corosConnected=!!(corosCheckData&&corosCheckData[0]&&corosCheckData[0].coros_access_token);
-        }catch(e){}
-      }
-      if(corosConnected){
-        await _clearCoros();
-        showToast('⚠️ COROS déconnecté (un seul appareil GPS à la fois)');
-      }
-      var intervalsConnected=!!window.__intervalsConnected;
-      if(!intervalsConnected&&currentUser){
-        try{
-          var intervalsCheckResp=await window.fetch(supabaseUrl+'/rest/v1/players?id=eq.'+encodeURIComponent(currentUser.id)+'&select=intervals_athlete_id',{
-            headers:{'apikey':supabaseKey,'Authorization':'Bearer '+(window.__sessionToken||supabaseKey),'Accept':'application/json'}
-          });
-          var intervalsCheckData=await intervalsCheckResp.json();
-          intervalsConnected=!!(intervalsCheckData&&intervalsCheckData[0]&&intervalsCheckData[0].intervals_athlete_id);
-        }catch(e){}
-      }
-      if(intervalsConnected){
-        await _clearIntervals();
-        showToast('⚠️ Intervals.icu déconnecté (un seul appareil GPS à la fois)');
-      }
-      // Sauvegarder en DB
-      var patchData={
-        strava_id:stravaId,
-        strava_access_token:data.access_token,
-        strava_refresh_token:data.refresh_token,
-        strava_token_expires:data.expires_at
-      };
-      // Écriture vérifiée : si le token n'est pas réellement enregistré (réseau,
-      // RLS, 0 ligne modifiée), on révoque l'autorisation plutôt que de la laisser
-      // active chez Strava sans aucun joueur derrière.
-      var saved=false;
-      try{
-        var saveResp=await window.fetch(supabaseUrl+'/rest/v1/players?id=eq.'+encodeURIComponent(currentUser.id),{
-          method:'PATCH',
-          headers:{'apikey':supabaseKey,'Authorization':'Bearer '+(window.__sessionToken||supabaseKey),'Content-Type':'application/json','Prefer':'return=representation'},
-          body:JSON.stringify(patchData)
-        });
-        if(saveResp.ok){
-          var savedRows=await saveResp.json();
-          saved=Array.isArray(savedRows)&&savedRows.length>0;
-        }
-      }catch(e){}
-      if(!saved){
-        await _stravaRevokeOrphan(data.access_token,data.refresh_token);
-        window.__stravaToken=null; window.__stravaRefresh=null; window.__stravaExpires=null;
-        showToast('⚠️ Connexion Strava non enregistrée — réessaie');
-        return;
-      }
-      _orphanAccess=null; _orphanRefresh=null;
-      showToast('✓ Strava connecté !');
-      updateStravaUI(true);
-      // Lancer la sync auto
-      syncStravaActivities();
-    } else {
-      showToast('⚠️ Erreur Strava : '+(data.message||'token invalide'));
-    }
-  }catch(e){
-    // Erreur après création de l'autorisation : on ne la laisse pas orpheline.
-    await _stravaRevokeOrphan(_orphanAccess,_orphanRefresh);
-    showToast('⚠️ Erreur connexion Strava');
+// Retour dans l'appli après une autorisation terminée ailleurs (Safari) : on
+// récupère le lien sans obliger le RP à la relancer.
+document.addEventListener('visibilitychange',async function(){
+  if(document.hidden||!window.__stravaPending||!currentUser||window.__stravaToken) return;
+  await loadStravaToken();
+  if(window.__stravaToken){
+    window.__stravaPending=false;
+    // Le serveur a coupé l'autre source GPS : on aligne l'écran.
+    window.__corosToken=null; window.__intervalsConnected=false;
+    updateCorosUI(false); updateIntervalsUI(false);
+    showToast('✓ Strava connecté !');
   }
-}
+});
 
 // Rafraîchir le token si expiré
 async function refreshStravaToken(){
