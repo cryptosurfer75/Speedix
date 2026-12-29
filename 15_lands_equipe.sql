@@ -463,7 +463,9 @@ WITH won AS (
                   CASE WHEN d.final_att > d.final_def THEN d.attacker_team ELSE d.defender_team END AS team
     FROM duels d WHERE d.lands_settled AND d.final_att IS NOT NULL AND (d.final_att > d.final_def OR d.receiver_id IS NOT NULL))
 UPDATE tour_lands l SET status = 'team', team_id = won.team, holder_id = NULL, lease_months = 0, free_months_left = 0, stars = 0,
-       for_sale = false, sale_price = NULL, rented_at = now(), updated_at = now()   -- rented_at : pas de 2e loyer ce mois-ci
+       for_sale = false, sale_price = NULL, updated_at = now(),
+       -- pas de 2e loyer si le RP a déjà payé ce mois-ci ; sinon la cagnotte le paie
+       rented_at = CASE WHEN (SELECT tour_rent_last_charged_month FROM players WHERE id = l.holder_id) = to_char(now(), 'YYYY-MM') THEN now() ELSE l.rented_at END
   FROM won WHERE l.idx = won.land AND l.status = 'rented' AND _team_of(l.holder_id) = won.team AND NOT _land_locked(l.idx);
 
 -- Une Land d'équipe n'a pas de détenteur : « holder_id <> moi » ne la protégeait pas (n'importe qui pouvait la libérer).
