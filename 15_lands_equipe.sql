@@ -465,3 +465,62 @@ WITH won AS (
 UPDATE tour_lands l SET status = 'team', team_id = won.team, holder_id = NULL, lease_months = 0, free_months_left = 0, stars = 0,
        for_sale = false, sale_price = NULL, rented_at = now(), updated_at = now()   -- rented_at : pas de 2e loyer ce mois-ci
   FROM won WHERE l.idx = won.land AND l.status = 'rented' AND _team_of(l.holder_id) = won.team AND NOT _land_locked(l.idx);
+
+-- Une Land d'équipe n'a pas de détenteur : « holder_id <> moi » ne la protégeait pas (n'importe qui pouvait la libérer).
+CREATE OR REPLACE FUNCTION public.tour_release_land(p_player_id uuid, p_idx integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+AS $function$
+DECLARE
+  v_land tour_lands%ROWTYPE;
+BEGIN
+  
+  IF auth.uid() IS DISTINCT FROM p_player_id THEN RETURN jsonb_build_object('ok', false, 'error', 'forbidden'); END IF;
+SELECT * INTO v_land FROM tour_lands WHERE idx=p_idx FOR UPDATE;
+  IF v_land IS NULL THEN RETURN jsonb_build_object('ok',false,'error','invalid_land'); END IF;
+  IF _land_locked(p_idx) THEN RETURN jsonb_build_object('ok',false,'error','land_en_duel'); END IF;
+  IF v_land.type='etape' THEN
+    IF v_land.etape_owner_id IS DISTINCT FROM p_player_id THEN RETURN jsonb_build_object('ok',false,'error','not_owner'); END IF;
+    UPDATE tour_lands SET etape_owner_id=null, stars=0, updated_at=now() WHERE idx=p_idx;
+  ELSE
+    IF v_land.holder_id IS DISTINCT FROM p_player_id THEN RETURN jsonb_build_object('ok',false,'error','not_owner'); END IF;
+    UPDATE tour_lands SET status='free', holder_id=null, stars=0, lease_months=0, free_months_left=0, for_sale=false, sale_price=null, updated_at=now() WHERE idx=p_idx;
+  END IF;
+  RETURN jsonb_build_object('ok',true);
+END;
+$function$;
+
+CREATE OR REPLACE FUNCTION public.tour_unlist_for_sale(p_player_id uuid, p_idx integer)
+ RETURNS jsonb
+ LANGUAGE plpgsql
+ SECURITY DEFINER
+AS $function$
+DECLARE
+  v_land tour_lands%ROWTYPE;
+BEGIN
+  
+  IF auth.uid() IS DISTINCT FROM p_player_id THEN RETURN jsonb_build_object('ok', false, 'error', 'forbidden'); END IF;
+SELECT * INTO v_land FROM tour_lands WHERE idx=p_idx FOR UPDATE;
+  IF v_land IS NULL THEN RETURN jsonb_build_object('ok',false,'error','invalid_land'); END IF;
+  IF (v_land.type='etape' AND v_land.etape_owner_id IS DISTINCT FROM p_player_id) OR (v_land.type<>'etape' AND v_land.holder_id IS DISTINCT FROM p_player_id) THEN
+    RETURN jsonb_build_object('ok',false,'error','not_owner');
+  END IF;
+  UPDATE tour_lands SET for_sale=false, sale_price=null, updated_at=now() WHERE idx=p_idx;
+  RETURN jsonb_build_object('ok',true);
+END;
+$function$;
+
+-- Team supprimée : ses Lands d'équipe redeviennent libres (sinon la suppression de la team échoue).
+CREATE OR REPLACE FUNCTION public._team_lands_release()
+ RETURNS trigger LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $function$
+BEGIN
+  UPDATE tour_lands SET status = 'free', team_id = NULL, holder_id = NULL, lease_months = 0, updated_at = now() WHERE team_id = OLD.id;
+  RETURN OLD;
+END $function$;
+DROP TRIGGER IF EXISTS team_lands_release ON teams;
+CREATE TRIGGER team_lands_release BEFORE DELETE ON teams FOR EACH ROW EXECUTE FUNCTION _team_lands_release();
+
+-- L'ancien « + » (location au nom du RP) est remplacé par tour_team_upgrade : une vieille version de l'appli ne doit plus l'utiliser.
+REVOKE EXECUTE ON FUNCTION public.tour_upgrade_land(boolean) FROM public, anon, authenticated;

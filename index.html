@@ -32801,10 +32801,13 @@ window.Tour.init = async function(){
       if((dbLands||[]).some(r=>r.status==='team')){
         const {data:tl} = await supabaseClient.from('tour_lands').select('idx,team_id').eq('status','team');
         const {data:tt} = await supabaseClient.from('teams').select('id,name,color').in('id', (tl||[]).map(r=>r.team_id));
+        // ma team (ou la team mère) lue en base : window.__myTeamId peut ne pas être encore chargé à l'ouverture du plateau
+        const {data:tm} = await supabaseClient.from('team_members').select('team_id,teams(parent_team_id)').eq('player_id',currentUser.id);
+        const mine = (tm||[]).map(m=>(m.teams && m.teams.parent_team_id) || m.team_id);
         (tl||[]).forEach(r=>{
           const l = LANDS[r.idx], team = (tt||[]).find(x=>x.id===r.team_id);
           if(!l || !team) return;
-          l.status='rented'; l.teamLand = (r.team_id===window.__myTeamId) ? 'mine' : 'other';
+          l.status='rented'; l.teamLand = mine.includes(r.team_id) ? 'mine' : 'other'; l.teamName = team.name;
           l.owner = {id:'team:'+team.id, name:'la team '+team.name, color:team.color||'#f5c842', eligible:false, real:false, startIdx:0, laps:0};
         });
       }
@@ -33083,7 +33086,7 @@ window.Tour.init = async function(){
   const LAND_REDEVANCE_RPC = [600,800,1000,1200];
   const ETAPE_REDEVANCE_RPC = [800,1000,1200,1500];
   function landRedevance(l){
-    if(l.teamLand) return 800;   // Land d'équipe : redevance versée à la cagnotte
+    if(l.teamLand) return 800;   // MIROIR de tour_pay_toll (base) — Land d'équipe : redevance à la cagnotte, garder synchro
     const i = Math.min(l.stars||0,3);
     if(l.type==='etape') return ETAPE_REDEVANCE_RPC[i];
     if(l.status==='rented') return RENT_REDEVANCE_RPC;
@@ -34506,6 +34509,7 @@ window.Tour.init = async function(){
     // le tracé devant soi doit rester une surprise, pas un outil pour viser un RP précis. La fenêtre d'atterrissage (« Case occupée »), elle, garde le nom (duel).
     const _lockTxt = `🔒 Réservé Premium`;
     const _tm = (l.owner && _tourTeamNames[l.owner.id]) ? ` (${escapeHtml(String(_tourTeamNames[l.owner.id]))})` : '';
+    if(l.teamLand) return `<b>Land d'équipe</b><br>Team : ${escapeHtml(String(l.teamName))}<br>${l.teamLand==='mine' ? 'C\'est chez toi : aucune redevance' : 'Prélèvement d\'une redevance de : '+landRedevance(l)+' RPC'}`;
     if(l.status==='rented') return `<b>En location</b><br>${ME.premium ? _kmLine : ''}Locataire : ${ME.premium ? l.owner.name + _tm : _lockTxt}<br>Prélèvement d'une redevance de : ${landRedevance(l)} RPC`;
     if(l.status==='owned') return `<b>Land propriétaire</b><br>${ME.premium ? _kmLine : ''}Propriétaire : ${ME.premium ? `${l.owner.name}${_tm} (${'★'.repeat(l.stars)})` : _lockTxt}<br>Prélèvement d'une redevance de : ${landRedevance(l)} RPC`;
     return '';
@@ -35310,7 +35314,8 @@ window.Tour.init = async function(){
         btns: `<button class="tour-btn" onclick="Tour.closeRentModal()">Plus tard</button><button class="rm-btn-play pulse-cta" onclick="Tour.attemptBuyLand(window._rentModalLand)">Acheter</button>`
       };
     }
-    if((land.status==='rented' || land.status==='owned') && land.teamLand!=='mine'){
+    if(land.teamLand==='mine') return { title: 'Chez toi — n°'+land.idx, sub: `Cette Land appartient à ta team : aucune redevance à payer.`, btns: `<button class="tour-btn" onclick="Tour.closeRentModal()">Fermer</button>` };
+    if(land.status==='rented' || land.status==='owned'){
       const amount = landRedevance(land);
       const stars = land.status==='owned' ? ` avec (<span style="color:var(--gold)">${'★'.repeat(land.stars)}</span>)` : '';
       // ── Droit de préemption (2026-08-01, condition des 2 côtés complétée le
