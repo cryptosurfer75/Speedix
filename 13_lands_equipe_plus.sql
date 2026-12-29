@@ -82,7 +82,7 @@ BEGIN
                          'won', (SELECT count(DISTINCT x.land) FROM (SELECT CASE WHEN dd.final_att > dd.final_def THEN dd.target_idx ELSE dd.stake_idx END AS land
                                    FROM duels dd WHERE dd.lands_settled AND dd.final_att IS NOT NULL AND (dd.final_att > dd.final_def OR dd.receiver_id IS NOT NULL)
                                     AND CASE WHEN dd.final_att > dd.final_def THEN dd.attacker_team ELSE dd.defender_team END = t.id) x
-                                   JOIN tour_lands tl ON tl.idx = x.land WHERE tl.holder_id IS NOT NULL AND _team_of(tl.holder_id) = t.id)
+                                   JOIN tour_lands tl ON tl.idx = x.land WHERE tl.status = 'rented' AND tl.holder_id IS NOT NULL AND _team_of(tl.holder_id) = t.id)
                                  + (SELECT count(*) FROM tour_lands tl WHERE tl.status = 'team' AND tl.team_id = t.id),
                          'grown', _team_upgrades_this_period(t.id),
                          'big', (SELECT count(*) FROM tour_lands tl WHERE tl.type = 'etape' AND tl.name = ANY(ARRAY['Amiens','Lille','Reims','Metz','Nancy','Strasbourg','Mulhouse','Besancon','Dijon','Lyon','Grenoble','Nice','Toulon','Marseille','Nimes','Montpellier','Toulouse','Bordeaux','Nantes','Angers','Le Mans']) AND _team_of(tl.etape_owner_id) = t.id)) ORDER BY c.n DESC, t.id)
