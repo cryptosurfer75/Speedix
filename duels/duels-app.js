@@ -44,8 +44,17 @@
 
   async function loadTeams(ids) {
     var need = ids.filter(function (i) { return i && !TEAMS[i]; });   // « wild » est déjà connue if (!need.length) return;
-    var r = await supabaseClient.from('teams').select('id,name,color,blason_index').in('id', need);
+    var r = await supabaseClient.from('teams').select('id,name,color,blason_index,invite_code').in('id', need);
     (r.data || []).forEach(function (t) { TEAMS[t.id] = t; });
+  }
+  // Terre sauvage : le rond « wild » prend le logo Team Open si le RP de ce camp est en Team Open, et reste vide s'il est sans team.
+  async function flagOpenSides(duels) {
+    var wild = duels.filter(function (d) { return d.wild; }), ids = [];
+    wild.forEach(function (d) { (d.members || []).forEach(function (m) { ids.push(m.player_id); }); });
+    if (!ids.length) return;
+    var r = await supabaseClient.from('team_members').select('player_id,teams(invite_code)').in('player_id', ids);
+    var open = {}; (r.data || []).forEach(function (x) { if (x.teams && x.teams.invite_code === '__OPEN__') open[x.player_id] = 1; });
+    wild.forEach(function (d) { (d.members || []).forEach(function (m) { if (open[m.player_id]) d[m.side + '_open'] = true; }); });
   }
   async function refresh() {
     var r = await supabaseClient.rpc('duel_my_state');
@@ -55,6 +64,7 @@
     (S.duels || []).forEach(function (d) { if (d.wild) { d.defender_team = 'wild'; d.attacker_team = d.attacker_team || 'wild'; } });   // tête à tête en terre sauvage
     var ids = []; (S.duels || []).forEach(function (d) { ids.push(d.attacker_team, d.defender_team); }); ids.push(S.team_id);
     await loadTeams(ids);
+    await flagOpenSides(S.duels || []);
     await loadCards();
     renderTeamRow(); updateBadge();
     if ($('dz-app') && $('dz-app').classList.contains('on')) render();
@@ -208,17 +218,17 @@
   function duelRow(d) {
     var att = scoreOf(d, 'att'), def = scoreOf(d, 'def'), p = att + def ? Math.max(6, Math.min(94, 100 * att / (att + def))) : 50;
     var mine = (d.members || []).some(function (m) { return m.player_id === me(); });
-    return '<button type="button" class="dz-drow' + (mine ? ' mine' : '') + '" data-focus="' + d.id + '" data-focus-team="' + esc(d.attacker_team) + '">' + logo(d.attacker_team) +
+    return '<button type="button" class="dz-drow' + (mine ? ' mine' : '') + '" data-focus="' + d.id + '" data-focus-team="' + esc(d.attacker_team) + '">' + logo(d.attacker_team, d, 'att') +
       '<span class="mid"><span class="r"><b>' + fmt(att) + '</b><em>⏱ ' + cdown(Date.parse(d.end_at) - now()) + '</em><b>' + fmt(def) + '</b></span>' +
       '<span class="bar"><i style="width:' + p + '%;background:' + DuelsMap.color(d.attacker_team) + '"></i><i style="flex:1;background:' + DuelsMap.color(d.defender_team) + '"></i></span>' +
-      '<span class="r n"><span>' + esc(team(d.attacker_team).name) + '</span><span>' + esc(team(d.defender_team).name) + '</span></span></span>' + logo(d.defender_team) + '</button>';
+      '<span class="r n"><span>' + esc(team(d.attacker_team).name) + '</span><span>' + esc(team(d.defender_team).name) + '</span></span></span>' + logo(d.defender_team, d, 'def') + '</button>';
   }
   function paneFocus(ctx) {
     var live = liveDuels(), d = live.filter(function (x) { return x.id === FOCUS.duel; })[0];
     var list = live.filter(function (x) { return x.attacker_team === FOCUS.team || x.defender_team === FOCUS.team; }), many = list.length > 1;
     var tabs = many ? '<div class="dz-ftabs' + (list.length > 2 ? ' small' : '') + '">' + list.map(function (x) {
       var other = x.attacker_team === FOCUS.team ? x.defender_team : x.attacker_team;
-      return '<button type="button" class="dz-ftab' + (x.id === d.id ? ' on' : '') + '" data-focus="' + x.id + '" data-focus-team="' + esc(FOCUS.team) + '">' + logo(other) + '<span><span class="vs">vs ' + esc(team(other).name) + '</span><small>⏱ ' + cdown(Date.parse(x.end_at) - now()) + '</small></span></button>';
+      return '<button type="button" class="dz-ftab' + (x.id === d.id ? ' on' : '') + '" data-focus="' + x.id + '" data-focus-team="' + esc(FOCUS.team) + '">' + logo(other, x, x.attacker_team === FOCUS.team ? 'def' : 'att') + '<span><span class="vs">vs ' + esc(team(other).name) + '</span><small>⏱ ' + cdown(Date.parse(x.end_at) - now()) + '</small></span></button>';
     }).join('') + '</div>' : '';
     $('dz-focus').innerHTML = tabs + '<div class="dz-fframe"><svg id="dz-fmap"></svg><button type="button" class="dz-closex" data-focus-back="1" title="' + dzT('Retour à la carte') + '"></button></div>' + duelCard(d);
     DuelsMap.drawFocus(ctx, $('dz-fmap'), d.id);
@@ -304,8 +314,10 @@
 
   function phaseOf(d) { var t = now(); return d.status !== 'active' ? 'done' : (t < Date.parse(d.end_at) ? 'fight' : 'decision'); }
   function sidePts(d, side) { return (d.members || []).filter(function (m) { return m.side === side; }).reduce(function (s, m) { return s + (m.pts || 0); }, 0); }
-  function logo(id) {
-    var t = team(id);
+  function logo(id, d, side) {
+    var t = team(id), openImg = '<img src="team-open-logo.webp" alt="" style="background:#fff;object-fit:contain;padding:3px;box-sizing:border-box">';
+    if (id === 'wild') return d && d[side + '_open'] ? openImg : '<u style="display:inline-block;visibility:hidden"></u>';
+    if (t.invite_code === '__OPEN__') return openImg;
     try { if (typeof getBlasonIdx === 'function' && typeof AVAIL_BLASON_SMALL !== 'undefined') { var bi = getBlasonIdx(t); if (bi >= 0 && AVAIL_BLASON_SMALL[bi]) return '<img src="' + esc(AVAIL_BLASON_SMALL[bi]) + '" alt="">'; } } catch (e) {}
     return '<u style="display:inline-block;background:' + esc(t.color || '#334') + '"></u>';
   }
@@ -356,7 +368,7 @@
     var canLeave = ph === 'fight' && mine && mine.role === 'helper';
     var mySide = mine ? mine.side : (myTeam === d.attacker_team ? 'att' : myTeam === d.defender_team ? 'def' : null), isOurs = !!mySide, winning = isOurs ? (mySide === 'att' ? att > def : def >= att) : false;   // égalité : la défense l'emporte
     var h = '<div class="dz-card' + (isOurs ? ' mine ' + (winning ? 'win' : 'lose') : '') + '"><div class="dz-row"><span class="dz-tag ' + (ph === 'fight' || ph === 'decision' ? 'fight' : 'done') + '">' + (ph === 'fight' ? dzT('EN COURS') : ph === 'decision' ? dzT('SCORE FINAL') : dzT('TERMINÉ')) + '</span><span class="dz-muted">' + dzT('Land n°{a} vs n°{b}', { a: d.stake_idx, b: d.target_idx }) + '</span></div>' +
-      '<div class="dz-vs" style="margin-top:8px">' + logo(d.attacker_team) + '<div class="mid"><span class="l" style="color:' + esc(team(d.attacker_team).color) + '">' + esc(team(d.attacker_team).name) + '</span><span class="x">⚔️</span><span class="r" style="color:' + esc(team(d.defender_team).color) + '">' + esc(team(d.defender_team).name) + '</span></div>' + logo(d.defender_team) + '</div>' +
+      '<div class="dz-vs" style="margin-top:8px">' + logo(d.attacker_team, d, 'att') + '<div class="mid"><span class="l" style="color:' + esc(team(d.attacker_team).color) + '">' + esc(team(d.attacker_team).name) + '</span><span class="x">⚔️</span><span class="r" style="color:' + esc(team(d.defender_team).color) + '">' + esc(team(d.defender_team).name) + '</span></div>' + logo(d.defender_team, d, 'def') + '</div>' +
       '<div class="dz-barwrap">' + flame(att, def, ph) + '<div class="dz-bar"><i style="width:' + (att + def ? 100 * att / tot : 50) + '%;background:' + (att === def ? (att ? '#ff4d9d' : '#555a6b') : att > def ? '#2fe08a' : '#ff4d9d') + '"></i><i style="width:' + (att + def ? 100 * def / tot : 50) + '%;background:' + (att === def ? (att ? '#2fe08a' : '#555a6b') : def > att ? '#2fe08a' : '#ff4d9d') + '"></i></div></div>' +
       '<div class="dz-sc"><span>' + fmt(att) + '</span><span class="dz-muted" style="align-self:center">' + cd + '</span><span>' + fmt(def) + '</span></div>' +
       '<div class="dz-members"><div>' + attMembers.map(function (m) { return memberLine(m, d); }).join('') + '</div><div>' + defMembers.map(function (m) { return memberLine(m, d); }).join('') + '</div></div>';
@@ -396,7 +408,7 @@
       var gain = (r.nyx || []).filter(function (x) { return x.player === me(); });
       if (gain.length) lines += '<div class="dz-loss"><div class="dz-loss-t">🎁 ' + dzT('Joker adverse') + '</div><div class="dz-muted">+' + gain[0].nyx + ' NYX</div></div>';
       return '<div class="dz-card"><div class="dz-row"><span class="dz-tag ' + (r.winner === 'draw' || won ? 'done' : 'fight') + '">' + (r.winner === 'draw' ? dzT('MATCH NUL') : won ? dzT('VICTOIRE') : dzT('DÉFAITE')) + '</span><span class="dz-muted">' + dzT('Land n°{a} vs n°{b}', { a: d.stake_idx, b: d.target_idx }) + ' · ' + fmtDate(d.resolve_at) + '</span></div>' +
-        '<div class="dz-vs" style="margin-top:8px">' + logo(d.attacker_team) + '<div class="mid"><span class="l" style="color:' + esc(team(d.attacker_team).color) + '">' + esc(team(d.attacker_team).name) + '</span><span class="x">⚔️</span><span class="r" style="color:' + esc(team(d.defender_team).color) + '">' + esc(team(d.defender_team).name) + '</span></div>' + logo(d.defender_team) + '</div>' +
+        '<div class="dz-vs" style="margin-top:8px">' + logo(d.attacker_team, d, 'att') + '<div class="mid"><span class="l" style="color:' + esc(team(d.attacker_team).color) + '">' + esc(team(d.attacker_team).name) + '</span><span class="x">⚔️</span><span class="r" style="color:' + esc(team(d.defender_team).color) + '">' + esc(team(d.defender_team).name) + '</span></div>' + logo(d.defender_team, d, 'def') + '</div>' +
         '<div class="dz-sc"><span>' + fmt(r.att) + '</span><span></span><span>' + fmt(r.def) + '</span></div>' + (lines ? '<div class="dz-losses" style="grid-template-columns:1fr">' + lines + '</div>' : '') + '</div>';
     }).join('') + '</div>';
   }
