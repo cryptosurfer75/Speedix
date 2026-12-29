@@ -162,10 +162,13 @@
   async function paneRank() {
     var mr = await supabaseClient.rpc('duel_map_data'); if (!mr.data || !mr.data.enabled) return; MAPDATA = mr.data; await loadTeams(MAPDATA.teams.map(function (t) { return t.id; }));
     await addBigCities(MAPDATA);
+    // Lands détenues par la team elle-même (status 'team') ; les autres sont les Lands perso de ses RP
+    var tl = await supabaseClient.from('tour_lands').select('team_id').eq('status', 'team'), ofTeam = {};
+    (tl.data || []).forEach(function (l) { ofTeam[l.team_id] = (ofTeam[l.team_id] || 0) + 1; });
     var T = (MAPDATA.teams || []).slice().sort(function (x, y) { return (power(y) - power(x)) || (y.n - x.n) || (x.id < y.id ? -1 : 1); });
-    $('p-rank').innerHTML = '<div class="dz-list"><div class="dz-rank-head"><span></span><span></span><span>' + 'TEAM</span><span class="w">' + dzT('GAGNÉS') + '</span><span class="l">' + dzT('PERDUS') + '</span><span class="n">LANDS</span><span class="pw">' + dzT('PUISSANCE') + '</span></div>' + (T.length ? T.map(function (t, i) {
+    $('p-rank').innerHTML = '<div class="dz-list"><div class="dz-rank-head"><span></span><span></span><span>' + 'TEAM</span><span class="w">' + dzT('GAGNÉS') + '</span><span class="l">' + dzT('PERDUS') + '</span><span class="n">PERSO</span><span class="n">LAND<br>TEAM</span><span class="pw">' + dzT('PUISSANCE') + '</span></div>' + (T.length ? T.map(function (t, i) {
       var pw = power(t);
-      return '<div class="dz-rank-row' + (t.id === S.team_id ? ' me' : '') + '" data-rank-team="' + esc(t.id) + '"><b class="dz-rk">' + (i + 1) + '</b>' + logo(t.id) + '<span class="nm" style="color:' + esc(team(t.id).color) + '">' + esc(team(t.id).name) + '</span><b class="w">' + fmt(t.wins || 0) + '</b><b class="l">' + fmt(t.losses || 0) + '</b><b class="n">' + fmt(t.n) + '</b><b class="pw">' + (pw == null ? '–' : fmt(pw)) + '</b></div>';
+      return '<div class="dz-rank-row' + (t.id === S.team_id ? ' me' : '') + '" data-rank-team="' + esc(t.id) + '"><b class="dz-rk">' + (i + 1) + '</b>' + logo(t.id) + '<span class="nm" style="color:' + esc(team(t.id).color) + '">' + esc(team(t.id).name) + '</span><b class="w">' + fmt(t.wins || 0) + '</b><b class="l">' + fmt(t.losses || 0) + '</b><b class="n">' + (tl.error ? fmt(t.n) : fmt(t.n - (ofTeam[t.id] || 0))) + '</b><b class="n tm">' + (tl.error ? '–' : fmt(ofTeam[t.id] || 0)) + '</b><b class="pw">' + (pw == null ? '–' : fmt(pw)) + '</b></div>';
     }).join('') + '<div class="dz-rank-scale">' + dzT('Location 10 · Team 20 · Propriété 30 · Ville 60 · Métropole 120') + '</div>' : '<div class="dz-card dz-muted">' + dzT('Aucune team pour l\'instant.') + '</div>') + '</div>';
   }
 
