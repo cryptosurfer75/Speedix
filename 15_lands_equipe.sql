@@ -526,3 +526,22 @@ CREATE TRIGGER team_lands_release BEFORE DELETE ON teams FOR EACH ROW EXECUTE FU
 
 -- L'ancien « + » (location au nom du RP) est remplacé par tour_team_upgrade : une vieille version de l'appli ne doit plus l'utiliser.
 REVOKE EXECUTE ON FUNCTION public.tour_upgrade_land(boolean) FROM public, anon, authenticated;
+
+-- Le capitaine libère une Land de team (elle redevient libre ; le loyer du mois déjà payé n'est pas rendu)
+CREATE OR REPLACE FUNCTION public.tour_team_release_land(p_idx integer)
+ RETURNS jsonb LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public'
+AS $function$
+DECLARE v_uid uuid := auth.uid(); l tour_lands%ROWTYPE;
+BEGIN
+  IF v_uid IS NULL THEN RETURN jsonb_build_object('ok', false, 'error', 'not_logged_in'); END IF;
+  SELECT * INTO l FROM tour_lands WHERE idx = p_idx FOR UPDATE;
+  IF NOT FOUND OR l.status <> 'team' THEN RETURN jsonb_build_object('ok', false, 'error', 'not_team_land'); END IF;
+  IF l.team_id IS DISTINCT FROM _team_of(v_uid) OR NOT COALESCE(_is_captain_of(v_uid, l.team_id), false) THEN
+    RETURN jsonb_build_object('ok', false, 'error', 'pas_capitaine'); END IF;
+  IF _land_locked(p_idx) THEN RETURN jsonb_build_object('ok', false, 'error', 'land_deja_en_duel'); END IF;
+  UPDATE tour_lands SET status = 'free', team_id = NULL, holder_id = NULL, stars = 0, lease_months = 0, free_months_left = 0,
+         rented_at = NULL, for_sale = false, sale_price = NULL, updated_at = now() WHERE idx = p_idx;
+  RETURN jsonb_build_object('ok', true);
+END $function$;
+REVOKE ALL ON FUNCTION public.tour_team_release_land(integer) FROM public, anon;
+GRANT EXECUTE ON FUNCTION public.tour_team_release_land(integer) TO authenticated;

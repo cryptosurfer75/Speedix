@@ -4547,6 +4547,18 @@ select option{background:#040c1c}
         <p>Cases rares et prestigieuses, l'acquisition est réservée aux <b>Premium</b>. Le prix des villes étapes est variable en fonction de multiples critères et peut varier dans le temps.</p>
       </div>
       <div class="rules-section">
+        <h3>🛡️ Lands de team</h3>
+        <p>Une Land <b>gagnée en duel</b> appartient à la <b>team</b>, plus à un RP. Son loyer (<b style="color:var(--gold)">165 RPC/jour</b>) est payé le <b>5</b> par la <b>cagnotte</b> ; si elle ne suffit pas, le reste est pris au RP le plus riche de la team (le capitaine est prévenu avant). Un RP qui atterrit dessus paie <b style="color:var(--gold)">800 RPC</b> à la cagnotte ; les membres de la team ne paient rien. Le <b>capitaine</b> peut la libérer (sauf pendant un duel).</p>
+      </div>
+      <div class="rules-section">
+        <h3>➕ Agrandir le territoire</h3>
+        <p>Quand des Lands sont disponibles, un RP peut en prendre une pour sa team : <b style="color:var(--gold)">20 000 RPC</b> et <b style="color:var(--green)">10 NYX</b>. La cagnotte paie le loyer. <b>5 par team et par période</b>.</p>
+      </div>
+      <div class="rules-section">
+        <h3>🏜️ Terres sauvages</h3>
+        <p>Les Lands en location des RP <b>sans team</b> ou en <b>Team Open</b> sont des terres sauvages : tout RP peut y défier le locataire en <b>1 contre 1</b> pendant 72 h.</p>
+      </div>
+      <div class="rules-section">
         <h3>🎲 Cases spéciales</h3>
         <p>Il existe sur le tracé des cases spéciales (<b>Bonus</b>, <b>événement</b>, <b>cadeau</b>, etc.) que tu découvres en tombant dessus. Nous espérons que la chance sera avec toi ! 🍀</p>
       </div>
@@ -32802,12 +32814,14 @@ window.Tour.init = async function(){
         const {data:tl} = await supabaseClient.from('tour_lands').select('idx,team_id').eq('status','team');
         const {data:tt} = await supabaseClient.from('teams').select('id,name,color').in('id', (tl||[]).map(r=>r.team_id));
         // ma team (ou la team mère) lue en base : window.__myTeamId peut ne pas être encore chargé à l'ouverture du plateau
-        const {data:tm} = await supabaseClient.from('team_members').select('team_id,teams(parent_team_id)').eq('player_id',currentUser.id);
+        const {data:tm} = await supabaseClient.from('team_members').select('team_id,role,teams(parent_team_id)').eq('player_id',currentUser.id);
         const mine = (tm||[]).map(m=>(m.teams && m.teams.parent_team_id) || m.team_id);
+        const captainOf = (tm||[]).filter(m=>m.role==='capitaine').map(m=>(m.teams && m.teams.parent_team_id) || m.team_id);
         (tl||[]).forEach(r=>{
           const l = LANDS[r.idx], team = (tt||[]).find(x=>x.id===r.team_id);
           if(!l || !team) return;
           l.status='rented'; l.teamLand = mine.includes(r.team_id) ? 'mine' : 'other'; l.teamName = team.name;
+          l.teamCaptain = captainOf.includes(r.team_id);
           l.owner = {id:'team:'+team.id, name:'la team '+team.name, color:team.color||'#f5c842', eligible:false, real:false, startIdx:0, laps:0};
         });
       }
@@ -34509,7 +34523,7 @@ window.Tour.init = async function(){
     // le tracé devant soi doit rester une surprise, pas un outil pour viser un RP précis. La fenêtre d'atterrissage (« Case occupée »), elle, garde le nom (duel).
     const _lockTxt = `🔒 Réservé Premium`;
     const _tm = (l.owner && _tourTeamNames[l.owner.id]) ? ` (${escapeHtml(String(_tourTeamNames[l.owner.id]))})` : '';
-    if(l.teamLand) return `<b>Land d'équipe</b><br>Team : ${escapeHtml(String(l.teamName))}<br>${l.teamLand==='mine' ? 'C\'est chez toi : aucune redevance' : 'Prélèvement d\'une redevance de : '+landRedevance(l)+' RPC'}`;
+    if(l.teamLand) return `<b>Land de team</b><br>Team : ${escapeHtml(String(l.teamName))}<br>${l.teamLand==='mine' ? 'C\'est chez toi : aucune redevance' : 'Prélèvement d\'une redevance de : '+landRedevance(l)+' RPC'}${l.teamCaptain ? '<br>'+teamReleaseBtn(l) : ''}`;
     if(l.status==='rented') return `<b>En location</b><br>${ME.premium ? _kmLine : ''}Locataire : ${ME.premium ? l.owner.name + _tm : _lockTxt}<br>Prélèvement d'une redevance de : ${landRedevance(l)} RPC`;
     if(l.status==='owned') return `<b>Land propriétaire</b><br>${ME.premium ? _kmLine : ''}Propriétaire : ${ME.premium ? `${l.owner.name}${_tm} (${'★'.repeat(l.stars)})` : _lockTxt}<br>Prélèvement d'une redevance de : ${landRedevance(l)} RPC`;
     return '';
@@ -35314,7 +35328,7 @@ window.Tour.init = async function(){
         btns: `<button class="tour-btn" onclick="Tour.closeRentModal()">Plus tard</button><button class="rm-btn-play pulse-cta" onclick="Tour.attemptBuyLand(window._rentModalLand)">Acheter</button>`
       };
     }
-    if(land.teamLand==='mine') return { title: 'Chez toi — n°'+land.idx, sub: `Cette Land appartient à ta team : aucune redevance à payer.`, btns: `<button class="tour-btn" onclick="Tour.closeRentModal()">Fermer</button>` };
+    if(land.teamLand==='mine') return { title: 'Chez toi — n°'+land.idx, sub: `Cette Land appartient à ta team : aucune redevance à payer.`, btns: `${land.teamCaptain ? teamReleaseBtn(land) : ''}<button class="tour-btn" onclick="Tour.closeRentModal()">Fermer</button>` };
     if(land.status==='rented' || land.status==='owned'){
       const amount = landRedevance(land);
       const stars = land.status==='owned' ? ` avec (<span style="color:var(--gold)">${'★'.repeat(land.stars)}</span>)` : '';
@@ -35807,6 +35821,21 @@ window.Tour.init = async function(){
   // depuis le sélecteur de taxe foncière ne doit PAS fermer la fenêtre en
   // cours (le RP peut libérer plusieurs Lands d'affilée) — même recette
   // tour_release_land, juste sans le closeRentModal() de la voie normale.
+  // Land de team : seul le capitaine la libère (tour_team_release_land le vérifie en base). 2 clics pour confirmer.
+  function teamReleaseBtn(l){ return `<button class="tour-btn" onclick="Tour.releaseTeamLand(${l.idx},this)">Libérer la Land</button>`; }
+  async function releaseTeamLand(idx, btn){
+    if(btn && !btn.dataset.sure){ btn.dataset.sure='1'; btn.textContent='Confirmer la libération ?'; return; }
+    const {data, error} = await supabaseClient.rpc('tour_team_release_land', {p_idx: idx});
+    if(error || !data || !data.ok){
+      showToast(data && data.error==='land_deja_en_duel' ? 'Land en duel : impossible de la libérer maintenant.' : data && data.error==='pas_capitaine' ? 'Seul le capitaine peut libérer une Land de team.' : 'Erreur, réessaie.');
+      return;
+    }
+    const l = LANDS[idx];
+    if(l){ l.status='free'; l.owner=null; delete l.teamLand; delete l.teamName; delete l.teamCaptain;
+      if(l.layer){ l.layer.setStyle({fillColor:'#232a3c', fillOpacity:.75}); l.layer.bindPopup(popupHtml(l)); l.layer.closePopup(); } }
+    closeRentModal();
+    showToast('Land n°'+idx+' libérée.');
+  }
   async function releaseLand(land, p_keepOpen){
     if(!land) return false;
     const res = await _tourCall('tour_release_land', {p_idx: land.idx});
@@ -37286,7 +37315,7 @@ window.Tour.init = async function(){
     confirmRent, closeRentModal, goToRpcMarket,
     preemptLand, preemptGoPremium, preemptBuyAcquisitionRight, buyAcquisitionRightThenRetry, preemptGoToNyxMarket,
     preemptGoToNyxMarketForRight, cancelPreemptRetry,
-    buyMyRentedLand, releaseLand, buyStarFromModal, openStarModal,
+    buyMyRentedLand, releaseLand, releaseTeamLand, buyStarFromModal, openStarModal,
     openSellModal, confirmSellLand, cancelSale, focusLandOnMap,
     setRealFriendColor, attemptBuyEtape, attemptBuyLand, simulateGoPremium, goToNyxMarket,
     updatePlayerStatusPanel, payBench, noteBench, openStartCityModal, chooseStartCity, bumpParisStarts,
@@ -37377,7 +37406,7 @@ window.Tour.init = async function(){
 
 </script>
 <script src="duels/duels-map.js?v=52"></script>
-<script src="duels/duels-i18n.js?v=19"></script>
-<script src="duels/duels-app.js?v=65"></script>
+<script src="duels/duels-i18n.js?v=20"></script>
+<script src="duels/duels-app.js?v=66"></script>
 </body>
 </html>
