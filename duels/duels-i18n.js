@@ -33,6 +33,8 @@
     "Aperçu : pas encore en ligne, rien n'a été débité.": "Preview: not live yet, nothing was charged.",
  "La Land n°{n} rejoint le territoire de ta team !": "Land #{n} joins your team's territory!",
  "Agrandissement de territoire": "Territory expansion",
+ "Loyer Lands de team": "Team Lands rent",
+ "Redevance Land de team": "Team Land fee",
  "Connecte-toi pour jouer.": "Log in to play.",
  "Les duels ne sont pas encore ouverts.": "Duels are not open yet.",
  "Tu ne peux pas lancer de duel sur cette Land.": "You can't start a duel on this Land.",

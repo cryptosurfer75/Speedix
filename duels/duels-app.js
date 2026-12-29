@@ -384,11 +384,12 @@
       (fin.length ? '<div class="dz-fin' + (finOpen ? ' open' : '') + '"><button type="button" class="dz-fin-btn" data-fin="1"><span>✅ ' + dzT('Duels terminés') + '</span><b>' + fin.length + '</b></button>' + (finOpen ? fin.map(duelCard).join('') : '') + '</div>' : '') + '</div>';
   }
   function paneHist() {
-    var done = (S.duels || []).filter(function (d) { return d.status === 'done' && (d.attacker_team === S.team_id || d.defender_team === S.team_id); });   // historique = MA team seulement (la tuile « Duels terminés » du mur montre ceux de toutes les teams)
+    var myM = function (d) { return (d.members || []).filter(function (m) { return m.player_id === me(); })[0]; };
+    var done = (S.duels || []).filter(function (d) { return d.status === 'done' && (d.wild ? !!myM(d) : d.attacker_team === S.team_id || d.defender_team === S.team_id); });   // terre sauvage : MES tête-à-tête ; sinon historique = MA team seulement (la tuile « Duels terminés » du mur montre ceux de toutes les teams)
     if (!done.length) return '<div class="dz-list"><div class="dz-card dz-muted">' + dzT('Aucun duel terminé pour l\'instant.') + '</div></div>';
     return '<div class="dz-list">' + done.map(function (d) {
-      var r = d.result || {}, pen = r.penalty || {}, myT = S.team_id, att = d.attacker_team === myT, won = (r.winner === 'attackers') === att, lines = '';
-      if (pen.delta && pen.loser_team === myT) lines += '<div class="dz-loss">' + (pen.joker ? '<div class="dz-loss-t">🏳️ ' + dzT('Joker joué') + '</div><div class="dz-muted">' + dzT('0 RPC brûlé ({n} RPC dépensés)', { n: fmt(d.joker_price) }) + '</div>' : '<div class="dz-loss-t">🔥 <b class="dz-burn-w">BURN</b> <span class="dz-yel">' + fmt(pen.paid) + ' RPC</span></div><div class="dz-muted">' + fmt(pen.delta) + ' ' + dzT('pts d\'écart × 20 RPC') + '</div>') + '</div>';
+      var r = d.result || {}, pen = r.penalty || {}, myT = S.team_id, att = d.wild ? myM(d).side === 'att' : d.attacker_team === myT, won = (r.winner === 'attackers') === att, lines = '';
+      if (pen.delta && myT && pen.loser_team === myT) lines += '<div class="dz-loss">' + (pen.joker ? '<div class="dz-loss-t">🏳️ ' + dzT('Joker joué') + '</div><div class="dz-muted">' + dzT('0 RPC brûlé ({n} RPC dépensés)', { n: fmt(d.joker_price) }) + '</div>' : '<div class="dz-loss-t">🔥 <b class="dz-burn-w">BURN</b> <span class="dz-yel">' + fmt(pen.paid) + ' RPC</span></div><div class="dz-muted">' + fmt(pen.delta) + ' ' + dzT('pts d\'écart × 20 RPC') + '</div>') + '</div>';
       var gain = (r.nyx || []).filter(function (x) { return x.player === me(); });
       if (gain.length) lines += '<div class="dz-loss"><div class="dz-loss-t">🎁 ' + dzT('Joker adverse') + '</div><div class="dz-muted">+' + gain[0].nyx + ' NYX</div></div>';
       return '<div class="dz-card"><div class="dz-row"><span class="dz-tag ' + (r.winner === 'draw' || won ? 'done' : 'fight') + '">' + (r.winner === 'draw' ? dzT('MATCH NUL') : won ? dzT('VICTOIRE') : dzT('DÉFAITE')) + '</span><span class="dz-muted">' + dzT('Land n°{a} vs n°{b}', { a: d.stake_idx, b: d.target_idx }) + ' · ' + fmtDate(d.resolve_at) + '</span></div>' +
@@ -622,7 +623,7 @@
     document.body.appendChild(m);
     m.onclick = function (e) { if (e.target === m || e.target.id === 'dz-pot-x') m.remove(); };
     var r = await supabaseClient.from('team_pot_tx').select('delta,reason,duel_id,created_at').eq('team_id', tid).neq('reason', 'Test admin').order('created_at', { ascending: false }).limit(100);
-    var rows = r.data || [], ids = rows.map(function (x) { return x.duel_id; }).filter(function (x) { return x; }), duels = {};
+    var rows = (r.data || []).filter(function (x) { return x.delta; }), ids = rows.map(function (x) { return x.duel_id; }).filter(function (x) { return x; }), duels = {};
     if (ids.length) { var dr = await supabaseClient.from('duels').select('id,attacker_team,defender_team').in('id', ids); (dr.data || []).forEach(function (d) { duels[d.id] = d; }); await loadTeams((dr.data || []).reduce(function (a, d) { return a.concat([d.attacker_team, d.defender_team]); }, [])); }
     var list = $('dz-pot-list'); if (!list) return;
     if (!rows.length) { list.textContent = dzT('Aucun mouvement pour l\'instant.'); return; }
@@ -631,6 +632,8 @@
       if (x.reason === 'Burn de défaite') label = dzT('Défaite {team}', { team: other });
       else if (x.reason === 'Joker') label = dzT('Joker {team}', { team: other });
       else if (x.reason === 'Agrandissement de territoire') label = dzT('Agrandissement de territoire');
+      else if (/^Loyer Lands? d'équipe/.test(x.reason)) label = dzT('Loyer Lands de team');
+      else if (/^Redevance Land/.test(x.reason)) label = dzT('Redevance Land de team');
       else label = dzT('Crédit {mois}', { mois: new Date(x.created_at).toLocaleDateString(LOC(), { month: 'long', timeZone: 'Europe/Paris' }) });
       var pos = x.delta > 0;
       return '<div class="dz-pot-row"><span>' + esc(label) + '</span><b style="color:' + (pos ? '#2ddb80' : '#ff6fae') + '">' + (pos ? '+ ' : '− ') + fmt(Math.abs(x.delta)) + ' RPC</b></div>';
