@@ -2456,7 +2456,7 @@ body::after{
 
 @keyframes tourDicePop{0%{transform:scale(1.5)}100%{transform:scale(1)}}
 </style>
-<link rel="stylesheet" href="duels/duels-app.css?v=36">
+<link rel="stylesheet" href="duels/duels-app.css?v=41">
 <style>.tb-bonus{white-space:nowrap}@media(max-width:480px){.tb-bonus{display:block}.tb-sep{display:none}}</style>
 </head>
 <body>
@@ -32611,6 +32611,17 @@ window.Tour.init = async function(){
         if(row.for_sale){ l.forSale=true; l.salePrice=row.sale_price; l.listedAt=row.listed_at||null; }
         if(row.holder_id){ l.owner=_tourOwnerObj(row.holder_id,_names,_elig,_startIdx,_colors,_laps); if(l.owner===ME) l.mine=true; }
       });
+      // Lands d'équipe (status 'team') : traitées comme une location dont le détenteur est la team (redevance à la cagnotte, duel possible)
+      if((dbLands||[]).some(r=>r.status==='team')){
+        const {data:tl} = await supabaseClient.from('tour_lands').select('idx,team_id').eq('status','team');
+        const {data:tt} = await supabaseClient.from('teams').select('id,name,color').in('id', (tl||[]).map(r=>r.team_id));
+        (tl||[]).forEach(r=>{
+          const l = LANDS[r.idx], team = (tt||[]).find(x=>x.id===r.team_id);
+          if(!l || !team) return;
+          l.status='rented'; l.teamLand = (r.team_id===window.__myTeamId) ? 'mine' : 'other';
+          l.owner = {id:'team:'+team.id, name:'la team '+team.name, color:team.color||'#f5c842', eligible:false, real:false, startIdx:0, laps:0};
+        });
+      }
     }catch(e){ console.warn('[Tour] chargement tour_lands échoué, plateau vide affiché', e); }
   }
   // Garde-fou : toute case 'case' qui n'aurait reçu aucune ligne (pas connecté,
@@ -32886,6 +32897,7 @@ window.Tour.init = async function(){
   const LAND_REDEVANCE_RPC = [600,800,1000,1200];
   const ETAPE_REDEVANCE_RPC = [800,1000,1200,1500];
   function landRedevance(l){
+    if(l.teamLand) return 800;   // Land d'équipe : redevance versée à la cagnotte
     const i = Math.min(l.stars||0,3);
     if(l.type==='etape') return ETAPE_REDEVANCE_RPC[i];
     if(l.status==='rented') return RENT_REDEVANCE_RPC;
@@ -34639,7 +34651,7 @@ window.Tour.init = async function(){
     // NI pop-up, contrairement à une Land classique occupée) : même prélèvement
     // que les Lands classiques, via land.ownerEtape au lieu de land.owner/status.
     if(currentUser && currentUser.id && (
-         ((land.status==='rented' || land.status==='owned') && land.owner && land.owner!==ME)
+         ((land.status==='rented' || land.status==='owned') && land.owner && land.owner!==ME && land.teamLand!=='mine')
          || (land.type==='etape' && land.ownerEtape && land.ownerEtape!==ME)
        )){
       _tourCall('tour_pay_toll', {p_idx: pos.i}).then(function(res){
@@ -35112,7 +35124,7 @@ window.Tour.init = async function(){
         btns: `<button class="tour-btn" onclick="Tour.closeRentModal()">Plus tard</button><button class="rm-btn-play pulse-cta" onclick="Tour.attemptBuyLand(window._rentModalLand)">Acheter</button>`
       };
     }
-    if(land.status==='rented' || land.status==='owned'){
+    if((land.status==='rented' || land.status==='owned') && land.teamLand!=='mine'){
       const amount = landRedevance(land);
       const stars = land.status==='owned' ? ` avec (<span style="color:var(--gold)">${'★'.repeat(land.stars)}</span>)` : '';
       // ── Droit de préemption (2026-08-01, condition des 2 côtés complétée le
@@ -37173,8 +37185,8 @@ window.Tour.init = async function(){
 })();
 
 </script>
-<script src="duels/duels-map.js?v=24"></script>
-<script src="duels/duels-i18n.js?v=7"></script>
-<script src="duels/duels-app.js?v=51"></script>
+<script src="duels/duels-map.js?v=52"></script>
+<script src="duels/duels-i18n.js?v=18"></script>
+<script src="duels/duels-app.js?v=63"></script>
 </body>
 </html>

@@ -11,7 +11,8 @@
   var now = function () { return Date.now() + NOW_SKEW; };
   var dzT = window.dzT || function (s) { return s; }, LOC = function () { return (typeof SPEEDIX_LANG !== 'undefined' && SPEEDIX_LANG === 'en') ? 'en-GB' : 'fr-FR'; };
   var REASONS = {
-    not_logged_in: dzT('Connecte-toi pour jouer.'), duels_off: dzT('Les duels ne sont pas encore ouverts.'), bot: dzT('Tu ne peux pas lancer de duel sur cette Land.'),
+    not_logged_in: dzT('Connecte-toi pour jouer.'), adversaire_trop_faible: dzT('Cette team est trop faible pour la tienne.'), ta_land: dzT('C\'est ta propre Land.'),
+    tete_a_tete: dzT('Duel en tête à tête : personne ne peut le rejoindre.'), pas_de_carte: dzT('Pas de carte dans un tête à tête.'), pas_de_joker: dzT('Pas de Joker dans un tête à tête.'), duels_off: dzT('Les duels ne sont pas encore ouverts.'), bot: dzT('Tu ne peux pas lancer de duel sur cette Land.'),
     land_inconnue: dzT('Land inconnue.'), seules_les_locations_sont_en_jeu: dzT('Seules les Lands louées sont en jeu : les propriétés et les villes étapes sont à l\'abri.'),
     land_en_pause: dzT('Cette Land vient de remporter un duel : elle est protégée 48 h.'), pas_de_team: dzT('Il te faut une team pour lancer un duel.'),
     land_sans_team: dzT('Cette Land n\'appartient à aucune team.'), meme_team: dzT('C\'est une Land de ta propre team.'), meme_famille: dzT('Cette Land est dans la même équipe que toi (T1 / T2) : pas de duel possible entre vous.'), deja_engage: dzT('Tu es déjà engagé sur un duel. Un seul à la fois !'),
@@ -38,10 +39,11 @@
   function me() { return currentUser && currentUser.id; }
   // MIROIR de _duel_side_cap (base) : 3 RP par camp, 4 si le camp compte un Premium (ou si moi, qui rejoins, je le suis)
   function sideCap(members, d, side) { var base = (typeof isPremium === 'function' && isPremium()) || members.some(function (m) { return m.premium; }) ? 4 : 3; var helps = (d && d.plays || []).filter(function (p) { return p.card === 'help' && members.concat(d.members || []).some(function (m) { return m.player_id === p.player_id && m.side === side; }); }).length; return base + helps; }
+  TEAMS.wild = { id: 'wild', name: 'Terres sauvages', color: '#b3a07a', blason_index: null };
   function team(id) { return TEAMS[id] || { name: '—', color: '#f5c842', blason_index: null }; }
 
   async function loadTeams(ids) {
-    var need = ids.filter(function (i) { return i && !TEAMS[i]; }); if (!need.length) return;
+    var need = ids.filter(function (i) { return i && !TEAMS[i]; });   // « wild » est déjà connue if (!need.length) return;
     var r = await supabaseClient.from('teams').select('id,name,color,blason_index').in('id', need);
     (r.data || []).forEach(function (t) { TEAMS[t.id] = t; });
   }
@@ -50,6 +52,7 @@
     if (r.error || !r.data) { S = { enabled: false }; renderTeamRow(); updateBadge(); return S; }
     S = r.data; if (S.now) NOW_SKEW = Date.parse(S.now) - Date.now();
     if ((tab === 'map' || tab === 'rank') && $('dz-app') && $('dz-app').classList.contains('on')) { var mr = await supabaseClient.rpc('duel_map_data'); if (mr.data && mr.data.enabled) { MAPDATA = mr.data; await loadTeams(MAPDATA.teams.map(function (t) { return t.id; })); } }
+    (S.duels || []).forEach(function (d) { if (d.wild) { d.defender_team = 'wild'; d.attacker_team = d.attacker_team || 'wild'; } });   // tête à tête en terre sauvage
     var ids = []; (S.duels || []).forEach(function (d) { ids.push(d.attacker_team, d.defender_team); }); ids.push(S.team_id);
     await loadTeams(ids);
     await loadCards();
@@ -134,7 +137,7 @@
     if ($('dz-app')) return;
     var el = document.createElement('div'); el.id = 'dz-app';
     el.innerHTML = '<div class="dz-head"><div class="dz-head-row"><div style="width:40px;flex-shrink:0"></div><div class="dz-head-title"><img src="league-title-chevron-left.webp" alt=""><div class="dz-ttl">DUEL <span style="color:#f5c842">TEAM</span></div><img src="league-title-chevron-right.webp" alt=""></div><button class="dz-closex" id="dz-close" title="Fermer"></button></div><div class="dz-head-line"></div></div>' +
-      '<div class="dz-tabs" id="dz-tabs"></div><div id="dz-pot-row"></div><div class="dz-body"><div class="dz-pane" id="p-map"><div id="dz-mapframe"><svg id="dz-map"></svg><div id="dz-mappot"></div><div id="dz-selchip"></div></div><div id="dz-side"></div></div><div class="dz-pane" id="p-rank"></div><div class="dz-pane" id="p-duels"></div><div class="dz-pane" id="p-notifs"></div><div class="dz-pane" id="p-hist"></div><div class="dz-pane" id="p-rules"></div></div>';
+      '<div class="dz-tabs" id="dz-tabs"></div><div id="dz-pot-row"></div><div class="dz-body"><div class="dz-pane" id="p-map"><div id="dz-mapframe"><svg id="dz-map"></svg><div id="dz-mappot"></div><div id="dz-selchip"></div></div><div id="dz-legend"></div><div id="dz-dlist"></div><div id="dz-focus"></div></div><div class="dz-pane" id="p-rank"></div><div class="dz-pane" id="p-duels"></div><div class="dz-pane" id="p-notifs"></div><div class="dz-pane" id="p-hist"></div><div class="dz-pane" id="p-rules"></div></div>';
     el.insertAdjacentHTML('afterbegin', SYM_SPRITE);
     document.body.appendChild(el);
     $('dz-close').onclick = close;
@@ -146,16 +149,24 @@
     el.addEventListener('click', function (e) { if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; } }, true);
     el.addEventListener('click', onAction);
   }
-  function open() { shell(); $('dz-app').classList.add('on'); tab = 'map'; markSeen(); refresh().then(render); render(); }
+  function open() { shell(); $('dz-app').classList.add('on'); tab = 'map'; FOCUS = null; markSeen(); refresh().then(render); render(); }
   function close() { var e = $('dz-app'); if (e) e.classList.remove('on'); }
 
-  // Classement des teams par nombre de Lands (propriétés + locations réunies : un seul total)
+  // puissance du territoire (barème du 28/12/2026) : location 10, Land d'équipe (gagnée en duel ou « + ») 20, propriété 30, petite ville 60, grosse ville 120
+  function power(t) {
+    if (t.big == null) return null;
+    var team = +t.won || 0, et = +t.etapes || 0, big = +t.big || 0, loc = Math.max(0, (+t.n || 0) - (+t.own || 0) - team);
+    return loc * 10 + team * 20 + ((+t.own || 0) - et) * 30 + (et - big) * 60 + big * 120;
+  }
+  // Classement des teams par puissance du territoire (relu à chaque ouverture : les locations perdues la font bouger)
   async function paneRank() {
-    if (!MAPDATA) { var mr = await supabaseClient.rpc('duel_map_data'); if (!mr.data || !mr.data.enabled) return; MAPDATA = mr.data; await loadTeams(MAPDATA.teams.map(function (t) { return t.id; })); }
-    var T = (MAPDATA.teams || []).slice().sort(function (x, y) { return (y.n - x.n) || (x.id < y.id ? -1 : 1); });
-    $('p-rank').innerHTML = '<div class="dz-list"><div class="dz-rank-head"><span></span><span></span><span>' + dzT('ÉQUIPE') + '</span><span class="w">' + dzT('GAGNÉS') + '</span><span class="l">' + dzT('PERDUS') + '</span><span class="n">LANDS</span></div>' + (T.length ? T.map(function (t, i) {
-      return '<div class="dz-rank-row' + (t.id === S.team_id ? ' me' : '') + '" data-rank-team="' + esc(t.id) + '"><b class="dz-rk">' + (i + 1) + '</b>' + logo(t.id) + '<span class="nm" style="color:' + esc(team(t.id).color) + '">' + esc(team(t.id).name) + '</span><b class="w">' + fmt(t.wins || 0) + '</b><b class="l">' + fmt(t.losses || 0) + '</b><b class="n">' + fmt(t.n) + '</b></div>';
-    }).join('') : '<div class="dz-card dz-muted">' + dzT('Aucune team pour l\'instant.') + '</div>') + '</div>';
+    var mr = await supabaseClient.rpc('duel_map_data'); if (!mr.data || !mr.data.enabled) return; MAPDATA = mr.data; await loadTeams(MAPDATA.teams.map(function (t) { return t.id; }));
+    await addBigCities(MAPDATA);
+    var T = (MAPDATA.teams || []).slice().sort(function (x, y) { return (power(y) - power(x)) || (y.n - x.n) || (x.id < y.id ? -1 : 1); });
+    $('p-rank').innerHTML = '<div class="dz-list"><div class="dz-rank-head"><span></span><span></span><span>' + 'TEAM</span><span class="w">' + dzT('GAGNÉS') + '</span><span class="l">' + dzT('PERDUS') + '</span><span class="n">LANDS</span><span class="pw">' + dzT('PUISSANCE') + '</span></div>' + (T.length ? T.map(function (t, i) {
+      var pw = power(t);
+      return '<div class="dz-rank-row' + (t.id === S.team_id ? ' me' : '') + '" data-rank-team="' + esc(t.id) + '"><b class="dz-rk">' + (i + 1) + '</b>' + logo(t.id) + '<span class="nm" style="color:' + esc(team(t.id).color) + '">' + esc(team(t.id).name) + '</span><b class="w">' + fmt(t.wins || 0) + '</b><b class="l">' + fmt(t.losses || 0) + '</b><b class="n">' + fmt(t.n) + '</b><b class="pw">' + (pw == null ? '–' : fmt(pw)) + '</b></div>';
+    }).join('') + '<div class="dz-rank-scale">' + dzT('Location 10 · Team 20 · Propriété 30 · Ville 60 · Métropole 120') + '</div>' : '<div class="dz-card dz-muted">' + dzT('Aucune team pour l\'instant.') + '</div>') + '</div>';
   }
 
   // Carte des teams : données = duel_map_data ; dessin = duels-map.js (disposition calculée côté appli, affichage seulement)
@@ -163,35 +174,99 @@
     if (!window.DuelsMap) return;
     if (!MAPDATA) { var mr = await supabaseClient.rpc('duel_map_data'); if (!mr.data || !mr.data.enabled) return; MAPDATA = mr.data; await loadTeams(MAPDATA.teams.map(function (t) { return t.id; })); }
     // agrandissement de territoire : éligibilité, prix et soldes viennent de la base (tour_upgrade_land, aperçu sans rien écrire)
-    var up = await supabaseClient.rpc('tour_upgrade_land', { p_commit: false }), canGrow = !!(up.data && up.data.eligible);
-    DuelsMap.draw({
-      canGrow: canGrow, onGrow: openUpgrade,
-      me: me(), myTeam: S.team_id, pot: S.pot, duels: S.duels || [], mapData: MAPDATA, team: team,
-      logoUrl: function (id) { var t = team(id); try { if (typeof getBlasonIdx === 'function' && typeof AVAIL_BLASON_SMALL !== 'undefined') { var bi = getBlasonIdx(t); if (bi >= 0 && AVAIL_BLASON_SMALL[bi]) return AVAIL_BLASON_SMALL[bi]; } } catch (e) {} return ''; }
-    });
+    var up = await teamUpgradeInfo(), canGrow = !!(up && up.eligible);
+    var live = liveDuels(), ctx = {
+      canGrow: canGrow, onGrow: openUpgrade, onDuel: openFocus,
+      me: me(), myTeam: S.team_id, duels: live, mapData: MAPDATA, team: team,
+      logoUrl: function (id) { if (id === 'wild') return ''; var t = team(id); try { if (typeof getBlasonIdx === 'function' && typeof AVAIL_BLASON_SMALL !== 'undefined') { var bi = getBlasonIdx(t); if (bi >= 0 && AVAIL_BLASON_SMALL[bi]) return AVAIL_BLASON_SMALL[bi]; } } catch (e) {} return ''; }
+    };
+    if (FOCUS && !live.some(function (d) { return d.id === FOCUS.duel; })) FOCUS = null;   // le duel affiché s'est terminé entre-temps
+    $('p-map').classList.toggle('focus', !!FOCUS);
+    if (FOCUS) { paneFocus(ctx); return; }
+    $('dz-focus').innerHTML = '';
+    $('dz-legend').innerHTML = '<span><u class="own"></u>' + dzT('Propriété') + '</span><span><u class="loc"></u>' + dzT('Location') + '</span><span><u class="free"></u>' + dzT('À louer') + '</span><span><u class="etape"></u>' + dzT('Ville étape') + '</span>';
+    $('dz-dlist').innerHTML = live.map(duelRow).join('') || '<div class="dz-card dz-muted">' + dzT('Aucun duel en cours.') + '</div>';
+    await addWild(MAPDATA);
+    DuelsMap.draw(ctx);
+  }
+
+  /* ---------- duels sur la carte : liste sous la carte, puis vue d'un duel (on touche une ligne, ou l'icône d'une team) ---------- */
+  var FOCUS = null;   // { duel: id, team: team dont on parcourt les duels }
+  // en cours et temps non écoulé ; le mien d'abord, puis celui qui finit le plus tôt
+  function liveDuels() {
+    var mine = function (d) { return (d.members || []).some(function (m) { return m.player_id === me(); }) ? 0 : 1; };
+    return ((S && S.duels) || []).filter(function (d) { return d.status === 'active' && phaseOf(d) === 'fight'; }).sort(function (x, y) { return (mine(x) - mine(y)) || (Date.parse(x.end_at) - Date.parse(y.end_at)); });
+  }
+  function scoreOf(d, side) { var v = d.loss && d.loss[side]; return v != null ? v : sidePts(d, side); }
+  function openFocus(teamId) {
+    var d = liveDuels().filter(function (x) { return x.attacker_team === teamId || x.defender_team === teamId; })[0];
+    if (d) { FOCUS = { duel: d.id, team: teamId }; render(); }
+  }
+  function duelRow(d) {
+    var att = scoreOf(d, 'att'), def = scoreOf(d, 'def'), p = att + def ? Math.max(6, Math.min(94, 100 * att / (att + def))) : 50;
+    var mine = (d.members || []).some(function (m) { return m.player_id === me(); });
+    return '<button type="button" class="dz-drow' + (mine ? ' mine' : '') + '" data-focus="' + d.id + '" data-focus-team="' + esc(d.attacker_team) + '">' + logo(d.attacker_team) +
+      '<span class="mid"><span class="r"><b>' + fmt(att) + '</b><em>⏱ ' + cdown(Date.parse(d.end_at) - now()) + '</em><b>' + fmt(def) + '</b></span>' +
+      '<span class="bar"><i style="width:' + p + '%;background:' + DuelsMap.color(d.attacker_team) + '"></i><i style="flex:1;background:' + DuelsMap.color(d.defender_team) + '"></i></span>' +
+      '<span class="r n"><span>' + esc(team(d.attacker_team).name) + '</span><span>' + esc(team(d.defender_team).name) + '</span></span></span>' + logo(d.defender_team) + '</button>';
+  }
+  function paneFocus(ctx) {
+    var live = liveDuels(), d = live.filter(function (x) { return x.id === FOCUS.duel; })[0];
+    var list = live.filter(function (x) { return x.attacker_team === FOCUS.team || x.defender_team === FOCUS.team; }), many = list.length > 1;
+    var tabs = many ? '<div class="dz-ftabs' + (list.length > 2 ? ' small' : '') + '">' + list.map(function (x) {
+      var other = x.attacker_team === FOCUS.team ? x.defender_team : x.attacker_team;
+      return '<button type="button" class="dz-ftab' + (x.id === d.id ? ' on' : '') + '" data-focus="' + x.id + '" data-focus-team="' + esc(FOCUS.team) + '">' + logo(other) + '<span><span class="vs">vs ' + esc(team(other).name) + '</span><small>⏱ ' + cdown(Date.parse(x.end_at) - now()) + '</small></span></button>';
+    }).join('') + '</div>' : '';
+    $('dz-focus').innerHTML = tabs + '<div class="dz-fframe"><svg id="dz-fmap"></svg><button type="button" class="dz-closex" data-focus-back="1" title="' + dzT('Retour à la carte') + '"></button></div>' + duelCard(d);
+    DuelsMap.drawFocus(ctx, $('dz-fmap'), d.id);
   }
 
   /* ---------- agrandir le territoire de la team : la base attribue la prochaine Land de la réserve et débite tout (tour_upgrade_land) ---------- */
+  var BIG_CITIES = ['Amiens','Lille','Reims','Metz','Nancy','Strasbourg','Mulhouse','Besancon','Dijon','Lyon','Grenoble','Nice','Toulon','Marseille','Nimes','Montpellier','Toulouse','Bordeaux','Nantes','Angers','Le Mans'];   // même liste que tour_buy_etape
+  async function addBigCities(md) {
+    if (!md.teams.length || md.teams[0].big != null) return;
+    var e = await supabaseClient.from('tour_lands').select('name,etape_owner_id').eq('type', 'etape').not('etape_owner_id', 'is', null);
+    if (e.error) return;
+    var owners = e.data.filter(function (l) { return BIG_CITIES.indexOf(l.name) >= 0; });
+    var tm = owners.length ? await supabaseClient.from('team_members').select('player_id,teams(id,parent_team_id)').in('player_id', owners.map(function (l) { return l.etape_owner_id; })) : { data: [] };
+    if (tm.error) return;
+    var teamOf = {}; tm.data.forEach(function (x) { if (x.teams) teamOf[x.player_id] = x.teams.parent_team_id || x.teams.id; });
+    md.teams.forEach(function (t) { t.big = owners.filter(function (l) { return teamOf[l.etape_owner_id] === t.id; }).length; });
+  }
+  // terres sauvages : locations des RP sans team ou en Team Open (lecture seule tant que duel_map_data ne donne pas le nombre)
+  async function addWild(md) {
+    if (md.wild != null) return;
+    var l = await supabaseClient.from('tour_lands').select('holder_id').neq('type', 'etape').eq('status', 'rented').not('holder_id', 'is', null);
+    if (l.error) return;
+    var ids = Array.from(new Set(l.data.map(function (x) { return x.holder_id; })));
+    var tm = await supabaseClient.from('team_members').select('player_id,teams(invite_code)').in('player_id', ids);
+    if (tm.error) return;
+    var priv = {}; tm.data.forEach(function (x) { if (x.teams && x.teams.invite_code !== '__OPEN__') priv[x.player_id] = 1; });
+    md.wild = l.data.filter(function (x) { return !priv[x.holder_id]; }).length;
+  }
+  // « + » de la carte : la Land va à la TEAM (tour_team_upgrade). Tant que la fonction n'est pas en base : aperçu seul, RIEN n'est écrit.
+  async function teamUpgradeInfo() {
+    var r = await supabaseClient.rpc('tour_team_upgrade', { p_commit: false });
+    if (!r.error) return r.data;
+    if (r.error.code !== 'PGRST202') return null;
+    var o = (await supabaseClient.rpc('tour_upgrade_land', { p_commit: false })).data;
+    if (!o || !o.eligible) return o;
+    return { preview: true, ok: true, eligible: true, idx: o.idx, price: 20000, nyx_cost: 10, rent_cost: o.rent_cost, left: 5, max: 5 };
+  }
   async function openUpgrade() {
-    var r = await supabaseClient.rpc('tour_upgrade_land', { p_commit: false }), u = r.data;
-    if (r.error || !u || !u.eligible) { toast(dzT('Erreur, réessaie.'), true); return; }
-    var WHY = { plus_de_land: dzT('Plus aucune Land disponible pour le moment.'), rental_limit_reached: dzT('Tu loues déjà {n} Lands, le maximum pour un compte Free.', { n: u.limit }),
-      cagnotte_insuffisante: dzT('La cagnotte de ta team est insuffisante.'), insufficient_nyx: dzT('Il te manque des NYX.'), insufficient_rpc: dzT('Il te manque des RPC pour payer le loyer.') };
+    var u = await teamUpgradeInfo();
+    if (!u || !u.eligible) { toast(dzT('Erreur, réessaie.'), true); return; }
+    var WHY = { limite_periode: dzT('Ta team a utilisé ses {n} « + » de la période.', { n: u.max }), plus_de_land: dzT('Plus aucune Land disponible pour le moment.'),
+      cagnotte_insuffisante: dzT('La cagnotte de ta team est insuffisante.'), insufficient_nyx: dzT('Il te manque des NYX.'), insufficient_rpc: dzT('Il te manque des RPC.') };
     var line = function (label, cost, cls) { return '<div class="dz-upg-row"><span>' + label + '</span><b class="' + cls + '">' + cost + '</b></div>'; };
     var old = $('dz-modal'); if (old) old.remove();
     var m = document.createElement('div'); m.id = 'dz-modal';
-    if (u.error === 'deja_agrandi') { // limite par RP atteinte (décidée en base) : message seul, sans prix
-      m.innerHTML = '<div class="dz-modal-box dz-upgbox dz-upg-limit"><button class="dz-closex" id="dzu-no" title="' + dzT('Fermer') + '"></button><div class="dz-upg-t">' + dzT('Agrandir') + ' <span class="dz-yel">' + dzT('le territoire') + '</span></div><div class="dz-upg-msg">' + dzT('Tu as atteint ta limite d\'upgrade en attendant plus de disponibilité.') + '</div></div>';
-      document.body.appendChild(m);
-      m.onclick = function (e) { if (e.target === m || e.target.id === 'dzu-no') m.remove(); };
-      return;
-    }
     m.innerHTML = '<div class="dz-modal-box dz-upgbox"><div class="dz-upg-t">' + dzT('Agrandir') + ' <span class="dz-yel">' + dzT('le territoire') + '</span></div>' +
-      (u.idx != null ? '<div class="dz-upg-land"><b>' + dzT('Land n°{n}', { n: u.idx }) + '</b></div>' : '') +
-      line(dzT('Cagnotte Team'), fmt(u.pot_cost) + ' RPC', 'dz-yel') +
-      line('NYX', fmt(u.nyx_cost) + ' NYX', 'dz-upg-nyx') +
-      line(dzT('Loyer du mois'), fmt(u.rent_cost) + ' RPC', 'dz-yel') +
-      '<div class="dz-upg-note">' + dzT('Cette Land viendra s\'ajouter aux tiennes avec le même fonctionnement (loyer, redevance, option d\'achat).') + '</div>' +
+      (u.rent_cost != null && u.idx != null ? '<div class="dz-upg-land"><b>' + dzT('Land n°{n}', { n: u.idx }) + '</b></div>' : '') +
+      line(dzT('Tu paies'), fmt(u.price) + ' RPC', 'dz-yel') +
+      line(dzT('Tu paies'), fmt(u.nyx_cost) + ' NYX', 'dz-upg-nyx') +
+      (u.rent_cost != null ? line(dzT('Loyer du mois (cagnotte)'), fmt(u.rent_cost) + ' RPC', 'dz-yel') : '') +
+      '<div class="dz-upg-note">' + dzT('Cette Land appartient à ta team : elle reste disponible pour les duels.') + '<br>' + dzT('« + » restants cette période : {n}', { n: u.left }) + '</div>' +
       (u.ok ? '' : '<div class="dz-upg-why">' + (WHY[u.error] || esc(u.error)) + '</div>') +
       '<div class="dz-row" style="gap:10px;margin-top:14px"><button class="dz-btn" style="flex:1" id="dzu-no">' + dzT('Annuler') + '</button><button class="dz-btn green" style="flex:1" id="dzu-yes"' + (u.ok ? '' : ' disabled') + '>' + dzT('Louer') + '</button></div></div>';
     document.body.appendChild(m);
@@ -199,7 +274,8 @@
     $('dzu-no').onclick = function () { m.remove(); };
     $('dzu-yes').onclick = async function () {
       this.disabled = true;
-      var x = await supabaseClient.rpc('tour_upgrade_land', { p_commit: true }), res = x.data;
+      if (u.preview) { m.remove(); toast(dzT('Aperçu : pas encore en ligne, rien n\'a été débité.')); return; }
+      var x = await supabaseClient.rpc('tour_team_upgrade', { p_commit: true }), res = x.data;
       m.remove();
       if (x.error || !res || !res.done) { toast((res && WHY[res.error]) || dzT('Erreur, réessaie.'), true); return; }
       toast(dzT('La Land n°{n} rejoint le territoire de ta team !', { n: res.idx }));
@@ -331,7 +407,7 @@
       [dzT('⏱️ Déroulé'), [dzT('72 h pour gagner le duel.'), dzT('Seuls les points gagnés au départ du duel comptent.'), dzT('Les 2 Lands mises en jeu sont verrouillées.'), dzT('Une Land ne peut être attaquée à nouveau qu\'après une pause de 48 h.'), dzT('Pas de duel sur les Lands en propriété.')]],
       [dzT('👥 Les équipes'), [dzT('3 RP maximum par duel + 1 Premium.'), dzT('Un RP ne peut jouer qu\'un duel à la fois.'), dzT('Un RP libre peut rejoindre un duel comme renfort.'), dzT('Un RP peut quitter le duel mais il abandonne ses points.'), dzT('Dans une team, les duels sont limités par trios de RP disponibles.')]],
       [dzT('🏆 Résultat'), [dzT('Attaque gagnante : la Land attaquée va au RP qui a lancé le duel.'), dzT('Défense gagnante : le RP gagne la Land du RP adverse. S\'il a atteint sa limite de locations (8 en Free) elle va à un RP Premium de sa team.<br>Si personne ne peut la recevoir, elle est remise en jeu.'), dzT('Égalité : le défenseur gagne.')]],
-      [dzT('💰 Cagnotte de la team'), [dzT('La cagnotte est alimentée par 20 % des RPC des RP qui composent la team.'), dzT('Elle paie les défaites et le Joker.')]],
+      [dzT('💰 Cagnotte de la team'), [dzT('La cagnotte est alimentée par 20 % des RPC des RP qui composent la team, jusqu\'à 1 500 000 RPC.'), dzT('Elle paie les défaites et le Joker.')]],
       [dzT('💸 Défaite'), [dzT('La Land mise en jeu change de team.'), dzT('20 RPC par point d\'écart sont brûlés dans la cagnotte de la team perdante.'), dzT('Le burn ne peut pas dépasser 15 % de la cagnotte totale.')]],
       [dzT('🃏 Les cartes'), [dzT('Gagne ou participe à 3 duels actifs (100 pts minimum) pour tourner la roue.'), dzT('Tu ne peux jouer qu\'une seule carte par duel.')]],
       [dzT('⏳ Chronos'), [dzT('Prolonge le duel de 24 h. Une seule carte Chronos par duel.')]],
@@ -354,6 +430,8 @@
     var rk = e.target.closest('[data-rank-team]');
     if (rk) { tab = 'map'; if (window.DuelsMap) DuelsMap.select(rk.dataset.rankTeam); render(); return; }   // clic sur une team du classement = on la montre sur la carte
     var b = e.target.closest('button'); if (!b) return; var r;
+    if (b.dataset.focus) { FOCUS = { duel: +b.dataset.focus, team: b.dataset.focusTeam }; render(); return; }
+    if (b.dataset.focusBack) { FOCUS = null; render(); return; }
     if (b.dataset.fin) { finOpen = !finOpen; $('p-duels').innerHTML = paneDuels(); return; }   // tuile « Duels terminés » : l'état ouvert/fermé survit aux rafraîchissements
     if (b.dataset.cancel) { var m = $('dz-modal'); if (m) m.remove(); return; }
     if (b.dataset.handGo !== undefined) { swapHand(+b.dataset.handGo); return; }
@@ -581,6 +659,13 @@
     var chk = await supabaseClient.rpc('duel_can_launch', { p_idx: idx });
     if (chk.error || !chk.data) { toast(dzT('Erreur, réessaie.'), true); return; }
     if (chk.data.ok === false) { toast(REASONS[chk.data.error] || chk.data.error, true); return; }
+    // règle des 4 fois (28/12/2026) : une team 4 fois plus puissante ne peut pas attaquer (la base le vérifiera aussi : 13_lands_equipe_plus.sql)
+    var md = (await supabaseClient.rpc('duel_map_data')).data;
+    if (md && md.enabled) {
+      await addBigCities(md);
+      var by = function (id) { return md.teams.filter(function (t) { return t.id === id; })[0]; }, a = by(S.team_id), b = by(chk.data.defender_team);
+      if (a && b && power(a) != null && power(a) >= 4 * power(b)) { toast(dzT('Team trop faible pour la tienne : ta puissance est 4 fois supérieure ({a} contre {b}).', { a: fmt(power(a)), b: fmt(power(b)) }), true); return; }
+    }
     if (!name) { // nom du RP visé : repli si l'appelant ne l'a pas fourni
       var h = await supabaseClient.from('tour_lands').select('holder_id').eq('idx', idx).maybeSingle();
       if (h.data && h.data.holder_id) { var pl = await supabaseClient.from('players').select('username').eq('id', h.data.holder_id).maybeSingle(); if (pl.data) name = pl.data.username; }
