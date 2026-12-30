@@ -23546,7 +23546,7 @@ async function _buildSquadData(edition,teamId){
   var qs=await Promise.all([
     supabaseClient.from('team_squads').select('*').eq('edition_id',edition.id),
     supabaseClient.from('team_squad_members').select('squad_id,player_id,created_at').eq('edition_id',edition.id).order('created_at',{ascending:true}),
-    supabaseClient.from('team_members').select('player_id,joined_at').eq('team_id',teamId).eq('player_id',currentUser.id)
+    supabaseClient.from('team_members').select('player_id,joined_at').eq('player_id',currentUser.id)
   ]);
   var squads=qs[0].data||[], members=qs[1].data||[], myRows=qs[2].data||[];
   var ids=Array.from(new Set(members.map(function(m){return m.player_id;}))), info={}, kmBy={};
@@ -23980,6 +23980,10 @@ async function openTeamWeekendChallenge(){
   if(_tcIsEffort(edition) || (edition && edition.metric==='baton')){ // baton : RPC baton_team_map (T2 > 10 RP = joue seule)
     var _mapRes=await supabaseClient.rpc(edition.metric==='baton'?'baton_team_map':'effort_team_map',{p_edition:edition.id});
     tcExt=(_mapRes&&_mapRes.data)||{};
+    if(tcExt[teamId]) teamId=tcExt[teamId];
+  }
+  if(edition && edition.metric==='split'){ // team 2 de 6 RP ou moins : liste figée sur l'édition (cf _split_team en base)
+    tcExt=edition.team_map||{};
     if(tcExt[teamId]) teamId=tcExt[teamId];
   }
 
