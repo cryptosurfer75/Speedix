@@ -387,3 +387,6 @@ GRANT EXECUTE ON FUNCTION battle_state(), battle_place(bigint, uuid, uuid), batt
   battle_remove_royal(bigint, uuid, boolean), battle_chat_post(bigint, text), battle_claim_land(bigint, integer) TO authenticated;
 REVOKE EXECUTE ON FUNCTION battle_state(), battle_place(bigint, uuid, uuid), battle_unplace(bigint, uuid),
   battle_remove_royal(bigint, uuid, boolean), battle_chat_post(bigint, text), battle_claim_land(bigint, integer) FROM PUBLIC, anon;
+
+-- aides internes : appelées seulement par les fonctions ci-dessus
+REVOKE EXECUTE ON FUNCTION _battle_now(), _battle_month_start(timestamptz) FROM PUBLIC, anon, authenticated;

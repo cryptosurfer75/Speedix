@@ -30,6 +30,7 @@
   REASONS.cartes_off = dzT('Les cartes ne sont pas encore ouvertes.'); REASONS.carte_introuvable = dzT('Cette carte n\'est plus dans ton stock.');
   REASONS.carte_deja_jouee_par_toi = dzT('Tu as déjà joué une carte dans ce duel.'); REASONS.carte_deja_jouee_equipe = dzT('Ton équipe a déjà joué cette carte dans ce duel.');
   REASONS.chronos_deja_jouee = dzT('Chronos a déjà été jouée dans ce duel.'); REASONS.flash_hors_delai = dzT('Flash : jouable seulement dans les 24 premières heures.');
+  REASONS.invisible_hors_delai = dzT('Invisibilité : jouable seulement dans les 36 premières heures.');
   REASONS.cible_requise = dzT('Choisis le RP adverse à bloquer.'); REASONS.cible_invalide = dzT('Ce RP ne peut pas être bloqué.'); REASONS.prisonnier_bloque = dzT('Tu es en Prison : tu ne peux rien jouer pendant 24 h.'); REASONS.ne_peut_pas_retirer = dzT('Tu ne peux retirer ni le lanceur ni l\'attaqué.'); REASONS.rp_a_des_points = dzT('Ce RP a déjà marqué des points : tu ne peux plus le retirer.'); REASONS.cible_protegee_power = dzT('Ce RP a joué Power : il est protégé de Prison.'); REASONS.cible_protegee_prison = dzT('Ce RP était en Prison au duel précédent : il est protégé dans celui-ci.'); REASONS.cible_seule = dzT('Tu ne peux pas bloquer le seul RP de l\'équipe adverse.');
   function toast(msg, bad) {
     var d = document.createElement('div'); d.className = 'dz-toast' + (bad ? ' bad' : ''); d.textContent = msg; document.body.appendChild(d); setTimeout(function () { d.remove(); }, 3800);
@@ -142,6 +143,7 @@
     '<symbol id="dzs-help" viewBox="0 0 40 40"><g fill="#ffd9e6" stroke="#4a0a22" stroke-width="1.8"><circle cx="20" cy="13" r="6"/><path d="M8 33C8 24 13 21 20 21S32 24 32 33Z"/><circle cx="8" cy="17" r="4.2"/><circle cx="32" cy="17" r="4.2"/></g></symbol>' +
     '<symbol id="dzs-flash" viewBox="0 0 40 40"><polygon points="20,3 25,15 38,16 28,24 31,37 20,30 9,37 12,24 2,16 15,15" fill="#ffd54a" stroke="#4a2600" stroke-width="2" stroke-linejoin="round"/></symbol>' +
     '<symbol id="dzs-power" viewBox="0 0 40 40"><g fill="none" stroke="#e9d4ff" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"><path d="M7 21L20 10L33 21"/><path d="M7 33L20 22L33 33"/></g></symbol>' +
+    '<symbol id="dzs-invisible" viewBox="0 0 40 40"><g fill="none" stroke="#e6f7ff" stroke-width="3.5" stroke-linecap="round"><path d="M4 20C9 12 14 9 20 9S31 12 36 20C31 28 26 31 20 31S9 28 4 20Z"/><circle cx="20" cy="20" r="5"/><path d="M7 35L33 5"/></g></symbol>' +
     '<symbol id="dzs-prison" viewBox="0 0 40 40"><path d="M12 18V13a8 8 0 0 1 16 0V18" fill="none" stroke="#f1f3fb" stroke-width="4.5" stroke-linecap="round"/><rect x="7" y="17" width="26" height="19" rx="4" fill="#f1f3fb" stroke="#222638" stroke-width="2"/><circle cx="20" cy="25.5" r="3" fill="#222638"/><path d="M18.6 27h2.8l1 6h-4.8z" fill="#222638"/></symbol>' +
     '</defs></svg>';
 
@@ -224,7 +226,7 @@
     var att = scoreOf(d, 'att'), def = scoreOf(d, 'def'), p = att + def ? Math.max(6, Math.min(94, 100 * att / (att + def))) : 50;
     var mine = (d.members || []).some(function (m) { return m.player_id === me(); });
     return '<button type="button" class="dz-drow' + (mine ? ' mine' : '') + '" data-focus="' + d.id + '" data-focus-team="' + esc(d.attacker_team) + '">' + logo(d.attacker_team, d, 'att') +
-      '<span class="mid"><span class="r"><b>' + fmt(att) + '</b><em>⏱ ' + cdown(Date.parse(d.end_at) - now()) + '</em><b>' + fmt(def) + '</b></span>' +
+      '<span class="mid"><span class="r"><b>' + fmt(att) + hid(d, 'att') + '</b><em>⏱ ' + cdown(Date.parse(d.end_at) - now()) + '</em><b>' + fmt(def) + hid(d, 'def') + '</b></span>' +
       '<span class="bar"><i style="width:' + p + '%;background:' + DuelsMap.color(d.attacker_team) + '"></i><i style="flex:1;background:' + DuelsMap.color(d.defender_team) + '"></i></span>' +
       '<span class="r n"><span>' + esc(team(d.attacker_team).name) + '</span><span>' + esc(team(d.defender_team).name) + '</span></span></span>' + logo(d.defender_team, d, 'def') + '</button>';
   }
@@ -336,12 +338,12 @@
     return '<span class="dz-flame" style="left:' + Math.min(97, Math.max(3, 100 * att / tot)).toFixed(1) + '%" title="Burn">🔥</span>';
   }
   // Bande « carte jouée » sous le RP concerné : symbole + nom de la carte + chiffre à droite. Power / Help / Flash : sous celui qui la joue ; Prison : sous le RP bloqué (compte à rebours). Chronos : affiché au bout de l'heure de fin.
-  var SYM = { chronos: 'chronos', help: 'help', flash: 'flash', power: 'power', prison: 'prison' };
+  var SYM = { chronos: 'chronos', help: 'help', flash: 'flash', power: 'power', prison: 'prison', invisible: 'invisible' };
   function bandVal(p) {
     if (p.card === 'power') return '+' + fmt(p.value);
     if (p.card === 'flash') return '+' + fmt(p.value || 400);
     if (p.card === 'help') return '+1 RP';
-    if (p.card === 'prison') return '<span data-cd-until="' + esc(p.until) + '">' + cdHMS(Date.parse(p.until) - now()) + '</span>';
+    if (p.card === 'prison' || p.card === 'invisible') return '<span data-cd-until="' + esc(p.until) + '">' + cdHMS(Date.parse(p.until) - now()) + '</span>';
     return '';
   }
   function cdHMS(ms) { ms = Math.max(0, ms); var h = Math.floor(ms / 3600000), m = Math.floor((ms % 3600000) / 60000), s = Math.floor((ms % 60000) / 1000), z = function (n) { return (n < 10 ? '0' : '') + n; }; return z(h) + ':' + z(m) + ':' + z(s); }
@@ -362,7 +364,8 @@
     var ours = (m.side === 'att' && d.attacker_team === S.team_id) || (m.side === 'def' && d.defender_team === S.team_id);
     return ours ? '<button class="dz-kick" title="' + dzT('Retirer du duel') + '" data-kick="' + d.id + ':' + m.player_id + '" data-name="' + esc(m.username) + '">✕</button>' : '';
   }
-  function memberLine(m, d) { return '<div class="dz-mblock"><div class="dz-mrow"><span' + (m.premium ? ' style="color:var(--gold)"' : '') + '>' + esc(m.username) + (m.premium ? '<span title="Premium" style="margin-left:.15rem;font-size:.7rem;line-height:1;display:inline-block">★</span>' : '') + (m.role === 'launcher' ? ' 🗡️' : m.role === 'holder' ? ' 🛡️' : '') + kickBtn(m, d) + '</span><b' + (d && isFrozen(d, m) ? ' class="dz-frozen"' : '') + '>' + fmt(m.pts) + '</b></div>' + (d ? bandsFor(d, m) : '') + '</div>'; }
+  function hid(d, side) { return (d.members || []).some(function (m) { return m.side === side && m.hidden; }) ? ' + ???' : ''; }
+  function memberLine(m, d) { return '<div class="dz-mblock"><div class="dz-mrow"><span' + (m.premium ? ' style="color:var(--gold)"' : '') + '>' + esc(m.username) + (m.premium ? '<span title="Premium" style="margin-left:.15rem;font-size:.7rem;line-height:1;display:inline-block">★</span>' : '') + (m.role === 'launcher' ? ' 🗡️' : m.role === 'holder' ? ' 🛡️' : '') + kickBtn(m, d) + '</span><b' + (d && isFrozen(d, m) ? ' class="dz-frozen"' : '') + '>' + (m.hidden ? '???' : fmt(m.pts)) + '</b></div>' + (d ? bandsFor(d, m) : '') + '</div>'; }
 
   function duelCard(d) {
     var ph = phaseOf(d), L = d.loss || {}, R0 = ph === 'done' ? (d.result || {}) : {}, att = L.att != null ? L.att : R0.att != null ? R0.att : sidePts(d, 'att'), def = L.def != null ? L.def : R0.def != null ? R0.def : sidePts(d, 'def'), tot = Math.max(1, att + def);
@@ -378,7 +381,7 @@
     var h = '<div class="dz-card' + (isOurs ? ' mine ' + (winning ? 'win' : 'lose') : '') + '"><div class="dz-row"><span class="dz-tag ' + (ph === 'fight' || ph === 'decision' ? 'fight' : 'done') + '">' + (ph === 'fight' ? dzT('EN COURS') : ph === 'decision' ? dzT('SCORE FINAL') : dzT('TERMINÉ')) + '</span><span class="dz-muted">' + dzT('Land n°{a} vs n°{b}', { a: d.stake_idx, b: d.target_idx }) + '</span></div>' +
       '<div class="dz-vs" style="margin-top:8px">' + logo(d.attacker_team, d, 'att') + '<div class="mid"><span class="l" style="color:' + esc(team(d.attacker_team).color) + '">' + esc(team(d.attacker_team).name) + '</span><span class="x">⚔️</span><span class="r" style="color:' + esc(team(d.defender_team).color) + '">' + esc(team(d.defender_team).name) + '</span></div>' + logo(d.defender_team, d, 'def') + '</div>' +
       '<div class="dz-barwrap">' + flame(att, def, ph) + '<div class="dz-bar"><i style="width:' + (att + def ? 100 * att / tot : 50) + '%;background:' + (att === def ? (att ? '#ff4d9d' : '#555a6b') : att > def ? '#2fe08a' : '#ff4d9d') + '"></i><i style="width:' + (att + def ? 100 * def / tot : 50) + '%;background:' + (att === def ? (att ? '#2fe08a' : '#555a6b') : def > att ? '#2fe08a' : '#ff4d9d') + '"></i></div></div>' +
-      '<div class="dz-sc"><span>' + fmt(att) + '</span><span class="dz-muted" style="align-self:center">' + cd + '</span><span>' + fmt(def) + '</span></div>' +
+      '<div class="dz-sc"><span>' + fmt(att) + hid(d, 'att') + '</span><span class="dz-muted" style="align-self:center">' + cd + '</span><span>' + fmt(def) + hid(d, 'def') + '</span></div>' +
       '<div class="dz-members"><div>' + attMembers.map(function (m) { return memberLine(m, d); }).join('') + '</div><div>' + defMembers.map(function (m) { return memberLine(m, d); }).join('') + '</div></div>';
     if (ph !== 'done') {
       var cells = '', burnCol = 0, delta = L.delta || 0;
@@ -443,6 +446,7 @@
       [dzT('⚡ Flash'), [dzT('+400 points pour ta team, à jouer dans les 24 premières heures du duel.')]],
       [dzT('💪 Power'), [dzT('Tes points faits après l\'activation comptent double, limité à +1 000 pts.')]],
       [dzT('🔒 Prison'), [dzT('Bloque les points d\'un RP adverse pendant 24 h.')]],
+      [dzT('👻 Invisibilité'), [dzT('Tes points sont cachés à l\'adversaire pendant les 36 premières heures du duel.')]],
       [dzT('🏳️ Joker'), [dzT('Pour éviter le burn, le capitaine peut poser un Joker.'), dzT('Prix progressif du Joker : 1 000, 1 500 puis 2 000 RPC × nombre de RP.'), dzT('En compensation, les RP du duel gagnant reçoivent des NYX offerts par le jeu en proportion de l\'écart de points.'), dzT('300 pts minimum / RP dans le duel pour les gagner.')]]
     ];
     return '<div class="dz-list dz-rules-page">' + R.map(function (r) { return '<div class="rules-section"><h3>' + r[0] + '</h3><ul class="dz-rules">' + r[1].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>'; }).join('') + '</div>';
@@ -487,9 +491,10 @@
     help:    { n: 'HELP',    c: '#ff4f87', g: 'rgba(255,60,120,.55)', t: dzT('Un coéquipier de plus pourra vous rejoindre<br>dans le duel.') },
     flash:   { n: 'FLASH',   c: '#ffa21f', g: 'rgba(245,158,11,.55)', t: dzT('<b style="color:#ffa21f">+400 points</b> pour ton équipe.<br><span class="dz-muted">Jouable seulement dans les 24 premières heures.</span>') },
     power:   { n: 'POWER',   c: '#b24dff', g: 'rgba(160,70,255,.55)', t: dzT('Seuls tes points faits <b style="color:#b24dff">après l\'activation</b><br>compteront double. Limité à <b style="color:#b24dff">+1 000 pts</b>.') },
+    invisible: { n: 'INVISIBILITÉ', c: '#7fd8ff', g: 'rgba(127,216,255,.55)', t: dzT('Tes points sont <b style="color:#7fd8ff">invisibles pour l\'adversaire</b><br>pendant les 36 premières heures du duel.') },
     prison:  { n: 'PRISON',  c: '#a9b3d6', g: 'rgba(150,160,210,.45)', t: dzT('Choisis le RP adverse à bloquer pendant <b style="color:#aab3d6">24 h</b> :') }
   };
-  var WHEEL_ANGLE = { nyx: 0, chronos: 60, flash: 120, help: 180, power: 240, prison: 300 };   // centre de chaque case, en degrés depuis le haut, sens horaire (image roue.webp)
+  var WHEEL_ANGLE = { nyx: 6, chronos: 65, flash: 118, help: 168, power: 222, prison: 269, invisible: 316 };   // centre de chaque case, en degrés depuis le haut, sens horaire (image roue-v2.webp)
   var LOST_MSG = { inventaire_plein: dzT('Ton inventaire est plein : cette carte est perdue.'), cagnotte_insuffisante: dzT('La cagnotte de ta team est insuffisante : cette carte est perdue.'), pas_de_team: dzT('Il te faut une team pour acheter une carte : cette carte est perdue.') };
   var cardImg = function (k) { return '<img src="' + CARD_DIR + k + '.webp" alt="' + esc(CARDS_DEF[k] ? CARDS_DEF[k].n : k) + '">'; };
   var ctile = function (k, extra) { var d = CARDS_DEF[k]; return '<div class="dz-ctile ' + (extra || '') + '" style="--c:' + d.c + ';--g:' + d.g + '">' + cardImg(k) + '</div>'; };
@@ -554,6 +559,7 @@
     if (kind === 'chronos' && (d.plays || []).some(function (p) { return p.card === 'chronos'; })) { toast(dzT('Chronos a déjà été jouée dans ce duel.'), true); return; }   // une seule Chronos par duel, tous camps confondus
     if ((d.plays || []).some(function (p) { return p.card === kind && mineM && sideOf(p.player_id) === mineM.side; })) { toast(dzT('Ton équipe a déjà joué cette carte dans ce duel.'), true); return; }   // une même carte une seule fois par équipe
     if (kind === 'flash' && now() - Date.parse(d.launched_at) > 24 * 3600000) { toast(dzT('Flash : jouable seulement dans les 24 premières heures.'), true); return; }
+    if (kind === 'invisible' && now() - Date.parse(d.launched_at) > 36 * 3600000) { toast(dzT('Invisibilité : jouable seulement dans les 36 premières heures.'), true); return; }
     cardSel = null;
     var pick = '';
     if (kind === 'prison') {
@@ -598,8 +604,8 @@
     openWheel(sp);
   }
   function openWheel(sp, auto) {
-    var msg = sp.source === 'camembert' ? dzT('Tu as participé à 3 duels !<br>Découvre ce que tu as gagné !') : dzT('Ta team vient de remporter un duel.<br>Découvre ce que tu as gagné !');
-    var m = rwWindow('dz-wheel-modal', '<div class="dz-rw-t">' + dzT('FÉLICITATIONS !') + '</div><div class="dz-rw-p">' + msg + '</div><div class="dz-wheel">' + PTR_SVG + '<img id="dz-wimg" src="' + CARD_DIR + 'roue.webp" alt=""></div>' + (auto ? '' : '<button class="dz-btn green dz-rw-go" id="dz-wgo">' + dzT('Lancer la roue') + '</button>'), false);   // roue de victoire : bouton « Lancer la roue » ; roue de participation (clic sur la tuile) : elle se lance tout de suite
+    var msg = sp.source === 'camembert' ? dzT('Tu as participé à 3 duels !<br>Découvre ce que tu as gagné !') : sp.source === 'tour' ? dzT('Tu es tombé sur une case Roue.<br>Découvre ce que tu as gagné !') : dzT('Ta team vient de remporter un duel.<br>Découvre ce que tu as gagné !');
+    var m = rwWindow('dz-wheel-modal', '<div class="dz-rw-t">' + dzT('FÉLICITATIONS !') + '</div><div class="dz-rw-p">' + msg + '</div><div class="dz-wheel">' + PTR_SVG + '<img id="dz-wimg" src="' + CARD_DIR + 'roue-v2.webp" alt=""></div>' + (auto ? '' : '<button class="dz-btn green dz-rw-go" id="dz-wgo">' + dzT('Lancer la roue') + '</button>'), false);   // roue de victoire : bouton « Lancer la roue » ; roue de participation (clic sur la tuile) : elle se lance tout de suite
     var busy = false, go = async function () {
       if (busy) return; busy = true; if ($('dz-wgo')) $('dz-wgo').disabled = true;
       var r = await supabaseClient.rpc('duel_wheel_spin', { p_spin: sp.id }), res = r && r.data;
@@ -631,7 +637,7 @@
     $('dz-wno').onclick = function () { decide(false); }; $('dz-wyes').onclick = function () { decide(true); };
   }
   function nyxWindow(sp, n) {
-    var txt = sp.source === 'camembert' ? dzT('Tu reçois') : dzT('Tous tes coéquipiers du duel<br>reçoivent avec toi');
+    var txt = sp.source !== 'duel_win' ? dzT('Tu reçois') : dzT('Tous tes coéquipiers du duel<br>reçoivent avec toi');
     var m = rwWindow('dz-result-modal', '<div class="dz-rw-t">' + dzT('BRAVO !') + '</div><div class="dz-rw-p">' + txt + '</div><div class="dz-nyx">' + n + ' NYX</div>', true);
     var conf = document.createElement('div'); conf.className = 'dz-confetti';
     var cols = ['#f5c842', '#2fe08a', '#4d9bff', '#ff4f87', '#b24dff', '#ffa21f', '#f0f2f8'], h = '';
