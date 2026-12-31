@@ -32613,7 +32613,9 @@ window.Tour.init = async function(){
     // J = cases ajoutées avant Vannes le 01/01/2027 (0 ou 2) : tout ce qui est à partir de 730 recule d'autant
     const J = total - 894, NANTES = 711, LE_MANS = 846 + J, ANCIEN_LE_MANS = 752, AJOUT = 94;
     const etapes = BRETAGNE_ETAPES.map(([nom,i])=>[nom,i+J]);
-    if(J) etapes[1][1] = 744;   // Lorient reculée de 2 cases le 01/01/2027 (tronçons équilibrés)
+    // 01/01/2027 : villes placées selon les km (même écart entre les cases dans toute la Bretagne, ~4,7 km)
+    const anciennes = etapes.map(x=>x[1]);
+    if(J) [733,744,757,770,798,818,832].forEach((i,n)=>{ etapes[n][1] = i; });
     const angers = LANDS[730];
     angers.type = 'case'; angers.name = null; angers.status = undefined;
     const neuves = [];
@@ -32658,8 +32660,8 @@ window.Tour.init = async function(){
      [807,400,"Une crêperie t'engage comme ambassadeur pour la saison","A crêperie hires you as its ambassador for the season"],
      [827,700,"Tu bats le record du sentier des douaniers, la région te récompense","You break the coastal path record, the region rewards you"]
     ].forEach(([i,montant,fr,en])=>{ BONUS_TEXT_EN[fr]=en; i+=J; LANDS[i].status='bonus'; LANDS[i].bonusText=_bt(fr); LANDS[i].bonusAmount=montant*BONUS_SCALE; });
-    // l'ancienne place de Lorient redevient une Land normale (un bonus sans texte dormait dessous)
-    if(J){ const l = LANDS[746]; l.status = undefined; l.bonusText = undefined; l.bonusAmount = undefined; }
+    // les anciennes places des villes redeviennent des Lands normales (un bonus sans texte pouvait dormir dessous)
+    if(J) anciennes.forEach(i=>{ const l = LANDS[i]; if(l.type!=='etape' && l.status==='bonus' && !l.bonusText){ l.status = undefined; l.bonusAmount = undefined; } });
     // Cases roue : le tour de roue est créé par la base à l'atterrissage (trigger sur players.tour_idx)
     [767,794,813,833].forEach(i=>{ LANDS[i+J].status='wheel'; });
     TOTAL_CELLS = total;
