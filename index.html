@@ -25146,16 +25146,21 @@ async function renderTeams(){
         _myTeamData=null;
       }
     }
-    // Extension de team (ex. Alligators 2) : le capitaine bascule entre sa team et son
-    // extension via les pastilles ; il a les mêmes droits dans les deux (demandes, licences,
-    // expulsion, bascule de joueurs). Son appartenance (window.__myTeamId) reste la team 1.
+    // Extension de team (ex. Alligators 2) : TOUS les RP de la famille passent de la team 1 à
+    // la team 2 via les pastilles (simple consultation). Le capitaine a en plus les mêmes droits
+    // dans les deux (demandes, licences, expulsion, bascule). Son appartenance reste la team 1.
     window.__managedTeamId=null;
-    var _famTeams=[], _isExtMode=false;
-    if(!_isViewedTeamMode && window.__myTeamRole==='capitaine' && window.__myTeamId && teams){
-      _famTeams=teams.concat(_emptyExtTeams).filter(function(t){return t.id===window.__myTeamId||t.parent_team_id===window.__myTeamId;});
-      if(_famTeams.length<2) _famTeams=[];
+    var _famTeams=[], _isExtMode=false, _rootId=null, _famIds=[];
+    if(window.__myTeamId && teams){
+      var _mine=teams.find(function(t){return t.id===window.__myTeamId;});
+      _rootId=(_mine&&_mine.parent_team_id)||window.__myTeamId;
+      var _fam=teams.concat(window.__myTeamRole==='capitaine'?_emptyExtTeams:[])
+        .filter(function(t){return t.id===_rootId||t.parent_team_id===_rootId;})
+        .sort(function(a,b){return (a.id===_rootId?0:1)-(b.id===_rootId?0:1)||String(a.name).localeCompare(String(b.name));});
+      _fam.forEach(function(t){(t._members||[]).forEach(function(m){_famIds.push(m.player_id);});});
+      if(!_isViewedTeamMode && _fam.length>1) _famTeams=_fam;
       var _extSel=window.__activeExtTeamId&&_famTeams.find(function(t){return t.id===window.__activeExtTeamId&&t.id!==window.__myTeamId;});
-      if(_extSel){ _myTeamData=_extSel; myTeamId=_extSel.id; _isExtMode=true; window.__managedTeamId=_extSel.id; }
+      if(_extSel){ _myTeamData=_extSel; myTeamId=_extSel.id; _isExtMode=true; if(window.__myTeamRole==='capitaine') window.__managedTeamId=_extSel.id; }
     }
     // Chat Team (2026-08-04) : cadre séparé de #myteam-panel, visible dès que JE
     // suis dans une team — jamais lié à _myTeamData/myTeamId qui, en mode
@@ -25201,14 +25206,14 @@ async function renderTeams(){
           } else {
             var _isCap2=(window.__myTeamRole==='capitaine');
             var actHtml='';
-            if(_famTeams.length>1&&_isCap2){
+            if(_famTeams.length>1){
               _famTeams.forEach(function(ft){
                 var _on=(ft.id===myTeamId);
                 actHtml+='<button onclick="switchManagedTeam(\''+ft.id+'\')" style="padding:.3rem .7rem;border-radius:5px;border:1px solid '+(_on?'rgba(45,219,128,.6)':'rgba(255,255,255,.35)')+';background:'+(_on?'rgba(45,219,128,.15)':'rgba(255,255,255,.04)')+';color:'+(_on?'var(--green)':'#fff')+';font-size:.68rem;font-weight:700;cursor:pointer">'+escapeHtml(ft.name)+'</button>';
               });
             }
             if(!_isMyOpen && _isCap2){
-              var _invT=_isExtMode?(_famTeams.find(function(t){return t.id===window.__myTeamId;})||_myTeamData):_myTeamData;
+              var _invT=_isExtMode?(_famTeams.find(function(t){return t.id===_rootId;})||_myTeamData):_myTeamData;
               actHtml+='<button onclick="showInviteCode(\''+_invT.id+'\',\''+encodeURIComponent(_invT.name)+'\')" style="padding:.3rem .7rem;border-radius:5px;border:1px solid rgba(245,200,66,.4);background:rgba(245,200,66,.08);color:var(--gold);font-size:.7rem;font-weight:700;cursor:pointer">🔑 Code invitation</button>';
               actHtml+='<button onclick="openKickModal(\''+myTeamId+'\')" style="padding:.3rem .7rem;border-radius:5px;border:1px solid rgba(128,144,176,.4);background:rgba(128,144,176,.08);color:var(--muted2);font-size:.7rem;font-weight:700;cursor:pointer">List</button>';
               var _cap2=getTeamCapacity(_myTeamData);
@@ -25273,13 +25278,13 @@ async function renderTeams(){
     // Utiliser les membres déjà chargés (avec points calculés)
     var members=(_myTeamData&&_myTeamData._members)||[];
     // Extension : le capitaine de la team 1 est affiché (0 pt, non compté) pour que la team ne soit pas « sans capitaine »
-    if(_isExtMode){
-      var _parT=teams.find(function(t){return t.id===window.__myTeamId;});
+    if(_famTeams.length && myTeamId!==_rootId){
+      var _parT=teams.find(function(t){return t.id===_rootId;});
       var _capRow=_parT&&(_parT._members||[]).find(function(m){return m.role==='capitaine';});
       if(_capRow) members=members.concat([Object.assign({},_capRow,{pts:0,coef:0.4})]);
     }
-    // Stocker les IDs des membres pour les restrictions Free
-    window._myTeamMemberIds=members.map(function(m){return m.player_id;});
+    // Fiches joueur ouvertes aux Free : MA famille de team (team 1 + team 2), jamais la team consultée
+    window._myTeamMemberIds=_famIds;
     // Trier par bande de coefficient puis pts desc (chacun à sa vraie place ; un RP dont les points ne comptent pas finit en bas)
     members.sort(function(a,b){ return ((b.coef||0.4)-(a.coef||0.4)) || ((b.pts||0)-(a.pts||0)); });
 
