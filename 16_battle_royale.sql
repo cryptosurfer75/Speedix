@@ -164,9 +164,11 @@ END $$;
 -- Chat « Battle » : capitaines des teams adverses seulement, jusqu'au coup d'envoi.
 CREATE OR REPLACE FUNCTION public._battle_chat_ok(p_battle bigint) RETURNS boolean
 LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
-  SELECT coalesce(_team_of(auth.uid()) <> b.royal_team AND NOT _team_is_open(_team_of(auth.uid()))
-                  AND _is_captain_of(auth.uid(), _team_of(auth.uid())), false)
-    FROM battle_royale b WHERE b.id = p_battle
+  -- p_battle NULL = salon d'avant désignation : tous les capitaines de team privée, tant qu'aucune Battle n'est en cours.
+  -- Une fois la team à battre désignée, le chat est celui de la Battle et elle n'y a pas accès.
+  SELECT coalesce(NOT _team_is_open(_team_of(auth.uid())) AND _is_captain_of(auth.uid(), _team_of(auth.uid()))
+    AND CASE WHEN p_battle IS NULL THEN NOT EXISTS (SELECT 1 FROM battle_royale WHERE status <> 'done')
+             ELSE _team_of(auth.uid()) <> (SELECT royal_team FROM battle_royale WHERE id = p_battle) END, false)
 $$;
 CREATE OR REPLACE FUNCTION public.battle_chat_post(p_battle bigint, p_body text) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
@@ -341,7 +343,7 @@ END $$;
 -- Tout ce que l'écran affiche.
 CREATE OR REPLACE FUNCTION public.battle_state() RETURNS jsonb
 LANGUAGE plpgsql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
-DECLARE v_uid uuid := auth.uid(); v_team uuid; v_cap boolean; b battle_royale%ROWTYPE; v_now timestamptz := _battle_now(); v_out jsonb;
+DECLARE v_uid uuid := auth.uid(); v_team uuid; v_cap boolean; b battle_royale%ROWTYPE; v_now timestamptz := _battle_now(); v_out jsonb; v_lobby jsonb := '{}';
 BEGIN
   IF v_uid IS NULL THEN RETURN jsonb_build_object('enabled', false); END IF;
   v_team := _team_of(v_uid);
@@ -349,7 +351,11 @@ BEGIN
   SELECT * INTO b FROM battle_royale ORDER BY id DESC LIMIT 1;
   v_out := jsonb_build_object('enabled', true, 'now', v_now, 'team_id', v_team, 'is_captain', v_cap,
     'race', (SELECT jsonb_agg(to_jsonb(x) || jsonb_build_object('color', tc.color) ORDER BY x.score DESC, x.power DESC) FROM _battle_ranking(_battle_month_start(v_now), least(v_now, _battle_month_start(v_now) + interval '15 days')) x JOIN teams tc ON tc.id = x.team_id));
-  IF b.id IS NULL THEN RETURN v_out; END IF;
+  IF coalesce(_battle_chat_ok(NULL), false) THEN
+    v_lobby := jsonb_build_object('chat', (SELECT coalesce(jsonb_agg(jsonb_build_object('name', p.username, 'team', t.name, 'body', c.body, 'at', c.created_at) ORDER BY c.id), '[]'::jsonb)
+      FROM battle_chat c JOIN players p ON p.id = c.author_id LEFT JOIN teams t ON t.id = c.team_id WHERE c.battle_id IS NULL));
+  END IF;
+  IF b.id IS NULL THEN RETURN v_out || v_lobby; END IF;
   -- La phase suit l'heure, sans attendre le passage du cron.
   IF b.status = 'announced' AND v_now >= b.lock_at THEN b.status := 'locked'; END IF;
   v_out := v_out || jsonb_build_object('battle', jsonb_build_object('id', b.id, 'status', b.status, 'royal_team', b.royal_team,
@@ -377,7 +383,7 @@ BEGIN
       'winners', (SELECT jsonb_agg(jsonb_build_object('name', p.username, 'rank', u.rank, 'taken', u.taken_idx) ORDER BY u.rank) FROM battle_butin u JOIN players p ON p.id = u.player_id WHERE u.battle_id = b.id),
       'lands', (SELECT jsonb_agg(jsonb_build_object('idx', t.idx, 'name', t.name, 'free', t.status = 'butin') ORDER BY t.idx) FROM tour_lands t WHERE b.result->'lands' @> to_jsonb(t.idx))));
   END IF;
-  RETURN v_out;
+  RETURN v_out || v_lobby;
 END $$;
 
 REVOKE EXECUTE ON FUNCTION _battle_ranking(timestamptz, timestamptz), _battle_attackers(bigint), _battle_quota(bigint, uuid),

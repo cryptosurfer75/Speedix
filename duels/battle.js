@@ -151,9 +151,9 @@
   }
 
   function paneChat() {
-    var open = S.battle && !started();
+    var lobby = !S.battle || S.battle.status === 'done', open = lobby || !started();
     return '<div class="dz-card"><h3>💬 Chat des capitaines</h3><div class="br-chat">' + ((S.chat || []).length ? S.chat.map(function (c) { return '<div class="br-msg"><b>' + esc(c.name) + '</b> <span class="dz-muted">' + esc(c.team) + '</span><br>' + esc(c.body) + '</div>'; }).join('') : '<div class="dz-muted">Aucun message.</div>') +
-      '</div>' + (open ? '<div class="br-send"><input id="br-msg" maxlength="500" placeholder="Ton message"><button class="dz-btn green" data-br="send">Envoyer</button></div>' : '') + '<div class="dz-muted" style="margin-top:6px">La team à battre ne voit pas ce chat.</div></div>';
+      '</div>' + (open ? '<div class="br-send"><input id="br-msg" maxlength="500" placeholder="Ton message"><button class="dz-btn green" data-br="send">Envoyer</button></div>' : '') + '<div class="dz-muted" style="margin-top:6px">' + (lobby ? 'Entre capitaines. Dès qu’une team à battre est désignée, elle n’a plus accès au chat.' : 'La team à battre ne voit pas ce chat.') + '</div></div>';
   }
 
   function paneRulesB() {
@@ -201,7 +201,7 @@
     else if (k === 'claim') act('battle_claim_land', { p_battle: S.battle.id, p_idx: +b.dataset.idx });
     else if (k === 'unplace') act('battle_unplace', { p_battle: S.battle.id, p_attacker: b.dataset.id });
     else if (k === 'remove') act('battle_remove_royal', { p_battle: S.battle.id, p_player: b.dataset.id, p_removed: b.dataset.v === '1' });
-    else if (k === 'send') { var i = HOST.querySelector('#br-msg'); if (i && i.value.trim()) act('battle_chat_post', { p_battle: S.battle.id, p_body: i.value.trim() }); }
+    else if (k === 'send') { var i = HOST.querySelector('#br-msg'); if (i && i.value.trim()) act('battle_chat_post', { p_battle: !S.battle || S.battle.status === 'done' ? null : S.battle.id, p_body: i.value.trim() }); }
   }
 
   window.Battle = {
