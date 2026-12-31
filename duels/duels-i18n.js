@@ -154,6 +154,10 @@
  "👥 Help": "👥 Help",
  "Un coéquipier de plus peut rejoindre le duel en cours.": "One more teammate can join the ongoing duel.",
  "⚡ Flash": "⚡ Flash",
+ "Tes points sont <b style=\"color:#7fd8ff\">invisibles pour l'adversaire</b><br>pendant les 36 premières heures du duel.": "Your points are <b style=\"color:#7fd8ff\">invisible to your opponent</b><br>for the first 36 hours of the duel.",
+ "Invisibilité : jouable seulement dans les 36 premières heures.": "Invisibility: can only be played in the first 36 hours.",
+ "👻 Invisibilité": "👻 Invisibility",
+ "Tes points sont cachés à l'adversaire pendant les 36 premières heures du duel.": "Your points are hidden from your opponent for the first 36 hours of the duel.",
  "+400 points pour ta team, à jouer dans les 24 premières heures du duel.": "+400 points for your team, to be played in the first 24 hours of the duel.",
  "💪 Power": "💪 Power",
  "Tes points faits après l'activation comptent double, limité à +1 000 pts.": "Your points earned after activation count double, capped at +1,000 pts.",
@@ -215,6 +219,7 @@
  "JOUER {n} ?": "PLAY {n}?",
  "Tu as participé à 3 duels !<br>Découvre ce que tu as gagné !": "You took part in 3 duels!<br>Discover what you won!",
  "Ta team vient de remporter un duel.<br>Découvre ce que tu as gagné !": "Your team just won a duel.<br>Discover what you won!",
+ "Tu es tombé sur une case Roue.<br>Découvre ce que tu as gagné !": "You landed on a Wheel Land.<br>Discover what you won!",
  "FÉLICITATIONS !": "CONGRATULATIONS!",
  "Lancer la roue": "Spin the wheel",
  "DOMMAGE": "TOO BAD",
@@ -248,5 +253,5 @@
     if (v) out = out.replace(/\{(\w+)\}/g, function (_, k) { return v[k] != null ? v[k] : ''; });
     return out;
   };
-  window.DZ_EN_COUNT = 172;
+  window.DZ_EN_COUNT = 176;
 })();
