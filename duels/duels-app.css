@@ -315,3 +315,7 @@
 .dz-rank-row .n.tm,.dz-rank-head .n+.n{color:#e454ff}
 .dz-rank-row img,.dz-rank-row u{width:24px;height:24px}
 .dz-rank-scale{margin-top:8px;text-align:center;font:600 12px 'Rajdhani',sans-serif;color:#aab4d4}
+
+/* Cagnotte + Battle Royale : même grille que les tuiles du dessus, le bouton EST une tuile */
+#dz-pot-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 4px}#dz-pot-row .dz-pot{min-width:0}#dz-pot-row .dz-pot:only-child{grid-column:1 / -1}
+#dz-pot-row #dz-br-btn{min-width:0;height:100%;margin:0;font-size:14px;text-transform:uppercase;letter-spacing:.3px}

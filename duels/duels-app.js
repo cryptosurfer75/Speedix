@@ -109,7 +109,10 @@
   // cagnotte de la team : affichée dans l'écran Duel (clic = journal des mouvements)
   function renderPotRow() {
     var host = $('dz-pot-row'); if (!host || !S) return;
-    host.innerHTML = '<div class="dz-pot" id="dz-pot-tile" title="' + dzT('Voir les mouvements') + '"><small>💰 ' + dzT('CAGNOTTE DE LA TEAM') + '</small><b>' + fmt(S.pot) + ' RPC</b></div>';
+    host.innerHTML = '<div class="dz-pot" id="dz-pot-tile" title="' + dzT('Voir les mouvements') + '"><small>💰 ' + dzT('CAGNOTTE DE LA TEAM') + '</small><b>' + fmt(S.pot) + ' RPC</b></div>' +
+      // Battle Royale : à côté de la cagnotte (bouton présent seulement si la base répond, ou en aperçu local)
+      (BATTLE_ON ? '<button class="tour-tile-btn white" id="dz-br-btn"><span class="tour-tile-border"></span><span class="tour-tile-fill"></span><span class="tour-tile-emoji">👑</span>' + dzT('Battle Royale') + '</button>' : '');
+    var br = $('dz-br-btn'); if (br) br.onclick = function () { tab = 'battle'; render(); };
     var t = $('dz-pot-tile'); if (t) t.onclick = function () { openPot(S.pot); };
   }
 
@@ -146,11 +149,12 @@
   function shell() {
     if ($('dz-app')) return;
     var el = document.createElement('div'); el.id = 'dz-app';
-    el.innerHTML = '<div class="dz-head"><div class="dz-head-row"><div style="width:40px;flex-shrink:0"></div><div class="dz-head-title"><img src="league-title-chevron-left.webp" alt=""><div class="dz-ttl">DUEL <span style="color:#f5c842">TEAM</span></div><img src="league-title-chevron-right.webp" alt=""></div><button class="dz-closex" id="dz-close" title="Fermer"></button></div><div class="dz-head-line"></div></div>' +
-      '<div class="dz-tabs" id="dz-tabs"></div><div id="dz-pot-row"></div><div class="dz-body"><div class="dz-pane" id="p-map"><div id="dz-mapframe"><svg id="dz-map"></svg><div id="dz-mappot"></div><div id="dz-selchip"></div></div><div id="dz-legend"></div><div id="dz-dlist"></div><div id="dz-focus"></div></div><div class="dz-pane" id="p-rank"></div><div class="dz-pane" id="p-duels"></div><div class="dz-pane" id="p-notifs"></div><div class="dz-pane" id="p-hist"></div><div class="dz-pane" id="p-rules"></div></div>';
+    el.innerHTML = '<div class="dz-head"><div class="dz-head-row"><div style="width:40px;flex-shrink:0"><button id="br-back" title="Retour aux duels">‹</button></div><div class="dz-head-title"><img src="league-title-chevron-left.webp" alt=""><div class="dz-ttl">DUEL <span style="color:#f5c842">TEAM</span></div><img src="league-title-chevron-right.webp" alt=""></div><button class="dz-closex" id="dz-close" title="Fermer"></button></div><div class="dz-head-line"></div></div>' +
+      '<div class="dz-tabs" id="dz-tabs"></div><div id="dz-pot-row"></div><div class="dz-body"><div class="dz-pane" id="p-map"><div id="dz-mapframe"><svg id="dz-map"></svg><div id="dz-mappot"></div><div id="dz-selchip"></div></div><div id="dz-legend"></div><div id="dz-dlist"></div><div id="dz-focus"></div></div><div class="dz-pane" id="p-rank"></div><div class="dz-pane" id="p-duels"></div><div class="dz-pane" id="p-notifs"></div><div class="dz-pane" id="p-hist"></div><div class="dz-pane" id="p-rules"></div><div class="dz-pane" id="p-battle"></div></div>';
     el.insertAdjacentHTML('afterbegin', SYM_SPRITE);
     document.body.appendChild(el);
     $('dz-close').onclick = close;
+    $('br-back').onclick = function () { tab = 'map'; MAPDATA = null; render(); };
     $('dz-tabs').onclick = function (e) { var b = e.target.closest('[data-tab]'); if (b) { tab = b.dataset.tab; if (tab === 'map' || tab === 'rank') MAPDATA = null; if (tab === 'duels') markSeen(); if (tab === 'notifs') supabaseClient.rpc('duel_mark_notifications_read'); render(); } };
     // kiosque des cartes : on balaie le doigt pour amener une autre carte au centre
     var sx = null, swiped = false;
@@ -159,7 +163,8 @@
     el.addEventListener('click', function (e) { if (swiped) { e.stopPropagation(); e.preventDefault(); swiped = false; } }, true);
     el.addEventListener('click', onAction);
   }
-  function open() { shell(); $('dz-app').classList.add('on'); tab = 'map'; FOCUS = null; markSeen(); refresh().then(render); render(); }
+  function open() { shell(); $('dz-app').classList.add('on'); tab = 'map'; FOCUS = null; markSeen(); refresh().then(render); render(); if (window.Battle) window.Battle.load().then(function (b) { if (!!b !== BATTLE_ON) { BATTLE_ON = !!b; render(); } }); }
+  var BATTLE_ON = false;   // la tuile n'apparaît que si la base répond (ou en aperçu local)
   function close() { var e = $('dz-app'); if (e) e.classList.remove('on'); }
 
   // puissance du territoire (barème du 28/12/2026) : location 10, Land d'équipe (gagnée en duel ou « + ») 20, propriété 30, petite ville 60, grosse ville 120
@@ -302,10 +307,13 @@
     var notifN = window.__duelUnread || 0;
     var tiles = [['map', '🗺️', dzT('Carte'), 0], ['duels', '⚔️', dzT('Duels'), ((S.duels || []).filter(function (d) { return d.status === 'active' && (d.attacker_team === S.team_id || d.defender_team === S.team_id); })).length], ['notifs', '🔔', dzT('Notifs'), notifN], ['hist', '🕓', dzT('Historique'), 0], ['rank', '🏆', dzT('Classement'), 0], ['rules', '📜', dzT('Règles'), 0]];
     $('dz-tabs').innerHTML = tiles.map(function (t) { var cls = t[0] === 'rules' ? 'glass-gold' : tab === t[0] ? 'solid-green' : 'white'; return '<button class="tour-tile-btn ' + cls + '" data-tab="' + t[0] + '"><span class="tour-tile-border"></span><span class="tour-tile-fill"></span><span class="tour-tile-emoji">' + t[1] + '</span>' + t[2] + (t[3] ? '<b>' + t[3] + '</b>' : '') + '</button>'; }).join('');
-    ['map', 'rank', 'duels', 'notifs', 'hist', 'rules'].forEach(function (t) { $('p-' + t).classList.toggle('on', t === tab); });
+    ['map', 'rank', 'duels', 'notifs', 'hist', 'rules', 'battle'].forEach(function (t) { $('p-' + t).classList.toggle('on', t === tab); });
     renderPotRow();
+    $('dz-app').classList.toggle('br-mode', tab === 'battle');   // la Battle a son propre en-tête et ses tuiles
+    document.querySelector('#dz-app .dz-ttl').innerHTML = tab === 'battle' ? 'BATTLE <span style="color:#f5c842">ROYALE</span>' : 'DUEL <span style="color:#f5c842">TEAM</span>';
     if (tab === 'map') await drawTeamMap();
     else if (tab === 'rank') await paneRank();
+    else if (tab === 'battle') await window.Battle.render($('p-battle'));
     else if (tab === 'duels') $('p-duels').innerHTML = paneDuels();
     else if (tab === 'hist') $('p-hist').innerHTML = paneHist();
     else if (tab === 'rules') $('p-rules').innerHTML = paneRules();

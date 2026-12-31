@@ -1,0 +1,36 @@
+/* Battle Royale : reprend les blocs des duels (duels-app.css) ; ici seulement ce qui est propre à la Battle. */
+#dz-app.br-mode #dz-tabs,#dz-app.br-mode #dz-pot-row,#dz-app:not(.br-mode) #br-back{display:none}
+#br-back{width:36px;height:36px;border-radius:10px;border:1.5px solid rgba(144,96,240,.8);background:#000;color:#fff;font-size:18px;cursor:pointer}
+.br-tabs{position:sticky;top:0;z-index:3;background:rgba(12,15,26,.94);grid-template-columns:1fr 1fr 1fr 1fr!important;max-width:760px;margin:0 auto}
+.br-tabs.br-three{grid-template-columns:1fr 1fr 1fr!important}
+.br-tabs .tour-tile-btn{font-size:12px!important;flex-direction:column;gap:2px;padding-left:2px;padding-right:2px}
+.br-center{text-align:center}.br-phase{font:700 16px 'Rajdhani',sans-serif;color:#e454ff;text-transform:uppercase;letter-spacing:1px}
+.br-banner{border:1px dashed rgba(228,84,255,.6);border-radius:12px;background:#000;padding:8px;text-align:center;font-size:13px}
+.br-end{text-align:center;font-size:13px;margin-top:8px;line-height:1.6}
+.br-duelsc>span{display:flex;align-items:center;gap:8px}
+.br-plus{font:700 14px 'Space Mono',monospace;color:#fff;border:1.5px solid rgba(255,255,255,.35);border-radius:9px;padding:1px 7px}
+#dz-app .dz-members.br-members{grid-template-columns:minmax(0,4fr) minmax(0,6fr)}
+.br-royal{display:flex;flex-direction:column;align-items:center;justify-content:center;height:100%;text-align:center;gap:3px}
+.br-royal>img,.br-royal>u{width:46px;height:46px;border-radius:50%;object-fit:cover;border:2px solid #f5c842;text-decoration:none}
+.br-royal .dz-mrow{justify-content:center;max-width:100%;color:#fff;font-size:14px;font-weight:700;overflow:hidden}
+.br-line{display:flex;align-items:center;gap:6px;width:100%;min-height:36px;border:0;border-bottom:1px solid #1d1b33;background:none;padding:3px 0;color:#b3a3dd;text-align:left}
+.br-line:last-child{border-bottom:0}
+.br-line .br-mini{width:24px;height:24px;border-radius:50%;object-fit:cover;border:1px solid #fff;flex:none;text-decoration:none}
+.br-n{flex:1;min-width:0;line-height:1.15}.br-n>span,.br-n small{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}.br-n small{font-size:9.5px;color:#8f86b8}
+.br-line>b{color:#fff;font:700 13px 'Rajdhani',sans-serif}.br-line.me .br-n>span{color:#2fe08a}
+.br-star{font-style:normal;font-size:.7rem;margin-left:2px}
+.br-empty{color:#5d577c;justify-content:center;font-size:11px}
+.br-free{justify-content:center;color:#2ddb80;cursor:pointer;font:700 12px 'Rajdhani',sans-serif;letter-spacing:1px;text-transform:uppercase}
+.br-off{opacity:.45}.br-note2{text-align:center;font-size:10px;margin-top:4px}
+#dz-app .dz-btn.br-act{font-size:12px;padding:3px 12px;margin-top:4px}#dz-app .dz-btn.br-red{color:#ff6b6b;border-color:#ff6b6b}
+.br-picker{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.br-picker>.dz-muted{width:100%}
+.br-chat{max-height:45vh;overflow:auto;display:flex;flex-direction:column;gap:8px;font-size:13px}
+.br-send{display:flex;gap:6px;margin-top:10px}.br-send input{flex:1;min-width:0;background:#060810;border:1px solid #3a3470;border-radius:9px;color:#fff;padding:8px 10px;font-size:16px}
+.br-tab{width:100%;border-collapse:collapse;font:600 12px 'Rajdhani',sans-serif}
+.br-tab th{font-size:9.5px;color:#8f86b8;text-transform:uppercase;padding:2px}.br-tab td{text-align:center;padding:5px 2px;border-top:1px solid #2a2744}
+.br-tab .t{text-align:left}.br-tab td.s{color:#f5c842;font-size:15px}.br-tab tr.me td{background:rgba(228,84,255,.14)}
+.br-demo{position:sticky;bottom:0;display:flex;gap:4px;align-items:center;justify-content:center;flex-wrap:wrap;background:rgba(0,0,0,.92);border-top:1px dashed #2ddb80;padding:5px}
+.br-demo span{font-size:9px;color:#2ddb80}
+.br-demo button{background:#0c0f1a;color:#fff;border:1px solid #4a4668;border-radius:7px;font-size:10.5px;padding:3px 6px;cursor:pointer}.br-demo button.on{border-color:#2ddb80;color:#2ddb80}
+#dz-app .dz-bar.br-teambar{height:14px}.br-total span{font-size:30px}.br-total .dz-muted{font-size:12px}
+.br-malus{text-align:center;font:700 11px 'Rajdhani',sans-serif;letter-spacing:1px;color:#ff6b6b;text-transform:uppercase;padding-top:4px}
