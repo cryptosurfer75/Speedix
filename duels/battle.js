@@ -75,7 +75,7 @@
 
   function topCard() {
     var b = S.battle;
-    if (!b) return '<div class="dz-card mine br-center"><div class="br-phase">La team à battre sera connue le 16</div><div class="dz-muted">La course au sommet est ouverte.</div></div>';
+    if (!b) return '<div class="dz-card mine br-center"><div class="br-phase">La team à battre sera connue le 16</div><div class="br-when">Battle le week-end du 22 au 24 janvier</div><div class="dz-muted">La course au sommet est ouverte.</div></div>';
     var phase = { announced: ['EN PRÉPARATION', 'Liste royale figée dans', b.lock_at], locked: ['PLACEMENTS', 'Coup d’envoi dans', b.start_at], live: ['EN COURS', 'Fin dans', b.end_at], done: ['TERMINÉ'] }[b.status];
     var r = 0, a = 0; (S.duels || []).forEach(function (d) { r += +d.pr || 0; a += +d.pa || 0; });
     if (b.result) { r = b.result.royal; a = b.result.attack; }
