@@ -4350,7 +4350,7 @@ select option{background:#040c1c}
   <!-- CADRE 2 — Panneau de données : cadre normal, violet. -->
   <div id="tour-panel">
     <h2>🏃 <span style="color:#fff">Ma</span> Progression</h2>
-    <div class="row">Case actuelle <b id="tour-p-idx">0 / 894</b></div>
+    <div class="row">Case actuelle <b id="tour-p-idx">0 / 896</b></div>
     <div class="row">Tours effectués <b id="tour-p-laps">0</b></div>
     <div class="row" id="tour-p-bench-row" style="display:none">🪑 Banc de touche <b id="tour-p-bench" style="color:var(--orange)"></b></div>
     <div class="row">Ta position <b id="tour-p-rank">— / —</b></div>
@@ -4502,7 +4502,7 @@ select option{background:#040c1c}
     <div class="rules-body">
       <div class="rules-section">
         <h3>🗺️ Le principe</h3>
-        <p>Le plateau est une boucle unique de <b>894 cases hexagonales</b>, calée sur un tracé réel de <b>56 villes françaises</b>. Tu avances case par case selon <b>tes km réellement courus</b> — le contenu d'une case ne se révèle qu'au moment où tu atterris dessus.</p>
+        <p>Le plateau est une boucle unique de <b>896 cases hexagonales</b>, calée sur un tracé réel de <b>56 villes françaises</b>. Tu avances case par case selon <b>tes km réellement courus</b> — le contenu d'une case ne se révèle qu'au moment où tu atterris dessus.</p>
       </div>
       <div class="rules-section">
         <h3>🏁 Deux départs, rivalité Nord/Sud</h3>
@@ -32607,24 +32607,26 @@ window.Tour.init = async function(){
   // Le plateau 800 est généré comme avant, PUIS on insère : les cases 0-711 ne bougent pas, les cases 712-751
   // gardent leur numéro (Lands, étoiles, pions, cartes) et partent en Bretagne, 94 cases neuves suivent,
   // et l'ancien Le Mans→Paris (752-799) devient 846-893. Aucune case spéciale n'est donc redistribuée.
-  const BRETAGNE_TOTAL = 894;
   const BRETAGNE_ETAPES = [['Vannes',730],['Lorient',744],['Quimper',756],['Brest',769],['Saint-Brieuc',796],['Rennes',815],['Laval',829]];
   let bretagneOuverte = false;
-  function _ouvrirBretagne(){
-    const NANTES = 711, LE_MANS = 846, ANCIEN_LE_MANS = 752, AJOUT = BRETAGNE_TOTAL - 800;
+  function _ouvrirBretagne(total){
+    // J = cases ajoutées avant Vannes le 01/01/2027 (0 ou 2) : tout ce qui est à partir de 730 recule d'autant
+    const J = total - 894, NANTES = 711, LE_MANS = 846 + J, ANCIEN_LE_MANS = 752, AJOUT = 94;
+    const etapes = BRETAGNE_ETAPES.map(([nom,i])=>[nom,i+J]);
     const angers = LANDS[730];
     angers.type = 'case'; angers.name = null; angers.status = undefined;
     const neuves = [];
     for(let i=0;i<AJOUT;i++) neuves.push({idx:0, lat:0, lng:0, type:'case', name:null});
     LANDS.splice(ANCIEN_LE_MANS, 0, ...neuves);
+    for(let i=0;i<J;i++) LANDS.splice(730, 0, {idx:0, lat:0, lng:0, type:'case', name:null});
     LANDS.forEach((l,i)=>{ l.idx = i; });
     // Étapes, dans l'ordre du tracé
     const p = ETAPE_IDX.indexOf(730);
     ETAPE_IDX.splice(p, 1);
-    for(let e=0;e<ETAPE_IDX.length;e++){ if(ETAPE_IDX[e]>=ANCIEN_LE_MANS) ETAPE_IDX[e]+=AJOUT; }
-    ETAPE_IDX.splice(p, 0, ...BRETAGNE_ETAPES.map(x=>x[1]));
+    for(let e=0;e<ETAPE_IDX.length;e++){ if(ETAPE_IDX[e]>=ANCIEN_LE_MANS) ETAPE_IDX[e]+=AJOUT+J; }
+    ETAPE_IDX.splice(p, 0, ...etapes.map(x=>x[1]));
     // Géométrie : chaque tronçon réparti sur sa propre longueur, ancré sur ses 2 villes
-    const bornes = [NANTES, ...BRETAGNE_ETAPES.map(x=>x[1]), LE_MANS];
+    const bornes = [NANTES, ...etapes.map(x=>x[1]), LE_MANS];
     PREVIEW_BRETAGNE.forEach((seg,si)=>{
       const pts = seg.pts.map((c,i)=>{
         let a=0,b=0,n=0;
@@ -32642,7 +32644,7 @@ window.Tour.init = async function(){
         LANDS[iA+k].lng = c.lng + c0.lng*(1-t) + c1.lng*t;
       }
     });
-    BRETAGNE_ETAPES.forEach(([nom,i])=>{ LANDS[i].type='etape'; LANDS[i].name=nom; LANDS[i].status='etape'; });
+    etapes.forEach(([nom,i])=>{ LANDS[i].type='etape'; LANDS[i].name=nom; LANDS[i].status='etape'; });
     // 14 cases spéciales parmi les neuves : 6 pertes, 4 gains (même mécanique que les cases surprise) et 4 cases roue
     [[754,-500,"Tempête sur la pointe bretonne : ta casquette finit dans l'Atlantique","Storm on the Breton coast: your cap ends up in the Atlantic"],
      [774,-400,"Tu craques pour un kouign-amann à chaque kilomètre, l'addition est salée","You fall for a kouign-amann every kilometre, and the bill is steep"],
@@ -32654,10 +32656,10 @@ window.Tour.init = async function(){
      [780,600,"Un sponsor du Festival Interceltique t'offre une prime","An Interceltic Festival sponsor gives you a bonus"],
      [807,400,"Une crêperie t'engage comme ambassadeur pour la saison","A crêperie hires you as its ambassador for the season"],
      [827,700,"Tu bats le record du sentier des douaniers, la région te récompense","You break the coastal path record, the region rewards you"]
-    ].forEach(([i,montant,fr,en])=>{ BONUS_TEXT_EN[fr]=en; LANDS[i].status='bonus'; LANDS[i].bonusText=_bt(fr); LANDS[i].bonusAmount=montant*BONUS_SCALE; });
+    ].forEach(([i,montant,fr,en])=>{ BONUS_TEXT_EN[fr]=en; i+=J; LANDS[i].status='bonus'; LANDS[i].bonusText=_bt(fr); LANDS[i].bonusAmount=montant*BONUS_SCALE; });
     // Cases roue : le tour de roue est créé par la base à l'atterrissage (trigger sur players.tour_idx)
-    [767,794,813,833].forEach(i=>{ LANDS[i].status='wheel'; });
-    TOTAL_CELLS = BRETAGNE_TOTAL;
+    [767,794,813,833].forEach(i=>{ LANDS[i+J].status='wheel'; });
+    TOTAL_CELLS = total;
     SPACING.length = 0;
     for(let i=0;i<LANDS.length;i++){
       const nx = LANDS[(i+1)%LANDS.length];
@@ -32668,7 +32670,8 @@ window.Tour.init = async function(){
   }
   try{
     const {data:_tc} = await supabaseClient.from('game_settings').select('value').eq('key','tour_total_cells').maybeSingle();
-    if(_tc && parseInt(_tc.value,10)===BRETAGNE_TOTAL) _ouvrirBretagne();
+    const _n = parseInt(_tc && _tc.value, 10);
+    if(_n===894 || _n===896) _ouvrirBretagne(_n);
   }catch(e){ console.warn('[Tour] tour_total_cells:', e); }
   // ── Cases « Banc de touche » (2026-10-16, demande explicite user) : atterrir
   // dessus = soupçon de dopage, le pion reste immobile pendant 2 courses OU le RP
