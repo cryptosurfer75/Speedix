@@ -33505,8 +33505,19 @@ window.Tour.init = async function(){
     const _myCurIdx = (typeof _tourPlayerRow.tour_idx==='number') ? _tourPlayerRow.tour_idx : ME.startIdx;
     const _curLapStartAbs = ME.startIdx + ME.laps*TOTAL_CELLS;
     const _distThisLap = _myCurIdx - _curLapStartAbs;
+    // Bretagne (01/01/2027) : les RP qui avaient déjà dépassé Le Mans à l'ouverture n'y sont pas passés → elle reste
+    // en brouillard pour eux jusqu'à leur tour suivant. Liste {id: tour} = game_settings.tour_bretagne_deja_passes.
+    let _cacherBretagne = false;
+    if(bretagneOuverte){
+      try{
+        const {data:_bp} = await supabaseClient.from('game_settings').select('value').eq('key','tour_bretagne_deja_passes').maybeSingle();
+        _cacherBretagne = !!_bp && JSON.parse(_bp.value)[currentUser.id] === ME.laps;
+      }catch(e){ console.warn('[Tour] tour_bretagne_deja_passes:', e); }
+    }
     for(let k=0; k<=_distThisLap; k++){
-      quietRevealFree(((ME.startIdx+k)%TOTAL_CELLS+TOTAL_CELLS)%TOTAL_CELLS);
+      const _i = ((ME.startIdx+k)%TOTAL_CELLS+TOTAL_CELLS)%TOTAL_CELLS;
+      if(_cacherBretagne && _i>711 && _i<848) continue;
+      quietRevealFree(_i);
     }
   }
 
