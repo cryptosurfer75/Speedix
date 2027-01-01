@@ -8,13 +8,16 @@
     index_hors_marge: 'Index trop élevé pour ce duel.', pas_de_butin: 'Le butin est réservé aux meilleurs Premium vainqueurs.', butin_deja_pris: 'Tu as déjà pris ta Land.', butin_expire: 'Le délai de 24 h est passé.', land_deja_prise: 'Cette Land vient d’être prise.', insufficient_rpc: 'Pas assez de RPC.', team_deja_dans_ce_duel: 'Ta team est déjà dans ce duel.', quota_atteint: 'Ta team a rempli toutes ses places.',
     liste_figee: 'La liste est figée.', reserve_capitaines: 'Chat réservé aux capitaines adverses.', chat_ferme: 'Le chat est fermé.', message_invalide: 'Message vide ou trop long.' };
 
+  // FR/EN : mêmes traductions que les duels (duels-i18n.js), clé = texte français.
+  function T(x, v) { return window.dzT ? window.dzT(x, v) : x.replace(/\{(\w+)\}/g, function (_, k) { return v && v[k] != null ? v[k] : ''; }); }
+  function LOC() { return typeof SPEEDIX_LANG !== 'undefined' && SPEEDIX_LANG === 'en' ? 'en-GB' : 'fr-FR'; }
   function esc(s) { return String(s == null ? '' : s).replace(/[&<>"']/g, function (c) { return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]; }); }
-  function n(v) { return Math.round(+v || 0).toLocaleString('fr-FR'); }
-  function pts(v) { return String(+v || 0).replace('.', ','); }
-  function day(d) { return new Date(d).toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }); }
+  function n(v) { return Math.round(+v || 0).toLocaleString(LOC()); }
+  function pts(v) { var x = String(+v || 0); return LOC() === 'fr-FR' ? x.replace('.', ',') : x; }
+  function day(d) { return new Date(d).toLocaleDateString(LOC(), { weekday: 'long', day: 'numeric', month: 'long', timeZone: 'Europe/Paris' }); }
   function left(to) {
     var m = Math.max(0, Math.round((new Date(to) - new Date(DEMO ? S.now : Date.now())) / 60000)), j = Math.floor(m / 1440), h = Math.floor(m % 1440 / 60);
-    return j ? j + ' j ' + h + ' h' : h + ' h ' + (m % 60) + ' min';
+    return j ? j + ' ' + T('j') + ' ' + h + ' h' : h + ' h ' + (m % 60) + ' min';
   }
   function toast(t) { if (typeof showToast === 'function') showToast(t); else alert(t); }
 
@@ -48,7 +51,7 @@
     var res;
     if (DEMO) res = demoAct(fn, args);
     else { var r = await supabaseClient.rpc(fn, args); res = r.error ? { ok: false, error: r.error.message } : r.data; await load(); }
-    if (!res || !res.ok) toast(ERR[res && res.error] || (res && res.error) || 'Action impossible');
+    if (!res || !res.ok) toast(T(ERR[res && res.error] || (res && res.error) || 'Action impossible'));
     draw();
   }
 
@@ -75,17 +78,17 @@
 
   function topCard() {
     var b = S.battle;
-    if (!b) return '<div class="dz-card mine br-center"><div class="br-phase">La team à battre sera connue le 16</div><div class="br-when">Battle le week-end du 22 au 24 janvier</div><div class="dz-muted">La course au sommet est ouverte.</div></div>';
-    var phase = { announced: ['EN PRÉPARATION', 'Liste royale figée dans', b.lock_at], locked: ['PLACEMENTS', 'Coup d’envoi dans', b.start_at], live: ['EN COURS', 'Fin dans', b.end_at], done: ['TERMINÉ'] }[b.status];
+    if (!b) return '<div class="dz-card mine br-center"><div class="br-phase">' + T('La team à battre sera connue le 16') + '</div><div class="br-when">' + T('Battle le week-end du 22 au 24 janvier') + '</div><div class="dz-muted">' + T('La course au sommet est ouverte.') + '</div></div>';
+    var phase = { announced: [T('EN PRÉPARATION'), T('Liste royale figée dans'), b.lock_at], locked: [T('PLACEMENTS'), T('Coup d’envoi dans'), b.start_at], live: [T('EN COURS'), T('Fin dans'), b.end_at], done: [T('TERMINÉ')] }[b.status];
     var r = 0, a = 0; (S.duels || []).forEach(function (d) { r += +d.pr || 0; a += +d.pa || 0; });
     if (b.result) { r = b.result.royal; a = b.result.attack; }
     var rc = esc((b.royal && b.royal.color) || '#f5c842');
     var end = '';
-    if (b.result) end = '<div class="br-end">' + (b.result.winner === 'royal' ? '🏆 <b>' + esc(b.royal_name) + '</b> garde la couronne : Légende du mois.'
-      : '🏆 <b>L’attaque l’emporte.</b> ' + esc(b.royal_name) + ' perd ' + (b.result.lands || []).length + ' Lands.') +
-      '<br><span class="dz-yel">' + n(b.result.nyx_total) + ' NYX distribués</span></div>';
+    if (b.result) end = '<div class="br-end">' + (b.result.winner === 'royal' ? '🏆 <b>' + esc(b.royal_name) + '</b>' + T(' garde la couronne : Légende du mois.') + ''
+      : '🏆 <b>' + T('L’attaque l’emporte.') + '</b> ' + esc(b.royal_name) + T(' perd ') + (b.result.lands || []).length + ' Lands.') +
+      '<br><span class="dz-yel">' + n(b.result.nyx_total) + '' + T(' NYX distribués') + '</span></div>';
     return '<div class="dz-card mine"><div class="dz-row" style="justify-content:space-between"><span class="dz-tag ' + (b.status === 'done' ? 'done' : 'fight') + '">' + phase[0] + '</span><span class="dz-muted">' + (phase[1] ? '⏳ ' + phase[1] + ' ' + left(phase[2]) : day(b.start_at)) + '</span></div>' +
-      '<div class="dz-vs" style="margin-top:8px">' + logo(b.royal) + '<div class="mid"><span class="l" style="color:' + rc + '">👑 ' + esc(b.royal_name) + '</span><span class="x">⚔️</span><span class="r" style="color:#e454ff">Attaque</span></div>' + crown() + '</div>' +
+      '<div class="dz-vs" style="margin-top:8px">' + logo(b.royal) + '<div class="mid"><span class="l" style="color:' + rc + '">👑 ' + esc(b.royal_name) + '</span><span class="x">⚔️</span><span class="r" style="color:#e454ff">' + T('Attaque') + '</span></div>' + crown() + '</div>' +
       (started() ? teamBar(r, a, rc) + '<div class="dz-sc br-total"><span style="color:' + rc + '">' + pts(r) + '</span><span class="dz-muted" style="align-self:center">duels</span><span style="color:' + ATT + '">' + pts(a) + '</span></div>' : '') + end + '</div>';
   }
 
@@ -97,24 +100,24 @@
     var h = '<div class="dz-card' + cls + (d.removed ? ' br-off' : '') + '">';
     if (live) h += bar(+d.pts || 0, +d.att_pts || 0) + '<div class="dz-sc br-duelsc"><span>' + n(d.pts) + won(d.pr, d.pa) + '</span><span>' + won(d.pa, d.pr) + n(d.att_pts) + '</span></div>';
     var left = '<div class="br-royal">' + logo(b.royal) + '<div class="dz-mrow">' + who(d) + '</div><div class="dz-muted">index ' + (d.idx == null ? '—' : d.idx) + '</div>' +
-      (royalCap && b.status === 'announced' ? '<button class="dz-btn br-act ' + (d.removed ? 'green' : 'br-red') + '" data-br="remove" data-id="' + d.royal_id + '" data-v="' + (d.removed ? '0' : '1') + '">' + (d.removed ? 'Remettre' : 'Sortir') + '</button>' : '') + '</div>';
+      (royalCap && b.status === 'announced' ? '<button class="dz-btn br-act ' + (d.removed ? 'green' : 'br-red') + '" data-br="remove" data-id="' + d.royal_id + '" data-v="' + (d.removed ? '0' : '1') + '">' + (d.removed ? T('Remettre') : T('Sortir')) + '</button>' : '') + '</div>';
     var rows = d.attackers.map(function (x) {
       var mine = x.team_id === S.team_id;
       return '<div class="br-line' + (mine ? ' me' : '') + '">' + logo(x, true) + '<div class="br-n">' + who(x) + '<small>' + esc(x.team) + '</small></div><b>' + (live ? n(x.pts) : x.idx) + '</b>' +
-        (atk && placing && mine ? '<button class="dz-kick" data-br="unplace" data-id="' + x.id + '" title="Retirer du duel">✕</button>' : '') + '</div>';
+        (atk && placing && mine ? '<button class="dz-kick" data-br="unplace" data-id="' + x.id + '" title="' + T('Retirer du duel') + '">✕</button>' : '') + '</div>';
     });
     for (var i = rows.length; i < 4; i++) {
       var openAll = new Date(S.now) >= new Date(b.open_all_at), can = atk && placing && d.idx != null && !d.removed && (openAll || (!mineHere && S.used < S.quota));
-      rows.push(can ? '<button class="br-line br-free" data-br="pick" data-id="' + d.royal_id + '">＋ Placer un RP</button>' : '<div class="br-line br-empty">' + (live ? '' : 'Place libre') + '</div>');
+      rows.push(can ? '<button class="br-line br-free" data-br="pick" data-id="' + d.royal_id + '">' + T('＋ Placer un RP') + '</button>' : '<div class="br-line br-empty">' + (live ? '' : T('Place libre')) + '</div>');
     }
     var k = d.attackers.length, malus = k > 0 && k < 4 && b.status !== 'announced' ? [50, 30, 15][k - 1] : 0;
-    if (malus) rows.push('<div class="br-malus">Attaque −' + malus + ' % (places vides)</div>');
+    if (malus) rows.push('<div class="br-malus">' + T('Attaque −{n} % (places vides)', { n: malus }) + '</div>');
     h += '<div class="dz-members br-members">' + '<div>' + left + '</div><div>' + rows.join('') + '</div></div>';
     if (picking === d.royal_id && atk) {
       var ok = S.squad.filter(function (x) { return !x.placed && x.idx <= d.idx; }).sort(function (x, y) { return y.idx - x.idx; });
-      h += '<div class="br-picker"><div class="dz-muted">Index autorisé : ' + d.idx + ' ou moins</div>' +
-        (ok.length ? ok.map(function (x) { return '<button class="dz-btn green" data-br="place" data-royal="' + d.royal_id + '" data-id="' + x.id + '">' + esc(x.name) + ' · ' + x.idx + (x.active ? '' : ' · inactif') + '</button>'; }).join('')
-          : '<div class="dz-muted">Aucun RP de ta team dans cette marge.</div>') + '</div>';
+      h += '<div class="br-picker"><div class="dz-muted">' + T('Index autorisé : {n} ou moins', { n: d.idx }) + '</div>' +
+        (ok.length ? ok.map(function (x) { return '<button class="dz-btn green" data-br="place" data-royal="' + d.royal_id + '" data-id="' + x.id + '">' + esc(x.name) + ' · ' + x.idx + (x.active ? '' : T(' · inactif')) + '</button>'; }).join('')
+          : '<div class="dz-muted">' + T('Aucun RP de ta team dans cette marge.') + '</div>') + '</div>';
     }
     return h + '</div>';
   }
@@ -124,19 +127,19 @@
     var open = new Date(S.now) < new Date(u.until), me = u.me, can = open && me && !me.taken;
     var lands = u.lands.map(function (l) {
       var by = (u.winners || []).filter(function (w) { return w.taken === l.idx; })[0];
-      return '<div class="br-line"><div class="br-n"><span>Land n°' + l.idx + (l.name ? ' · ' + esc(l.name) : '') + '</span></div>' +
-        (by ? '<b>' + esc(by.name) + '</b>' : can && l.free ? '<button class="dz-btn green br-act" data-br="claim" data-idx="' + l.idx + '">Louer · ' + n(u.cost) + ' RPC</button>' : '<b class="dz-muted">' + (l.free ? 'réservée' : 'libre') + '</b>') + '</div>';
+      return '<div class="br-line"><div class="br-n"><span>' + T('Land n°{n}', { n: l.idx }) + (l.name ? ' · ' + esc(l.name) : '') + '</span></div>' +
+        (by ? '<b>' + esc(by.name) + '</b>' : can && l.free ? '<button class="dz-btn green br-act" data-br="claim" data-idx="' + l.idx + '">' + T('Louer · ') + '' + n(u.cost) + ' RPC</button>' : '<b class="dz-muted">' + (l.free ? T('réservée') : T('libre')) + '</b>') + '</div>';
     }).join('');
-    return '<div class="dz-card"><h3>🎁 Butin de guerre</h3><div class="dz-muted">' + (open ? 'Réservé aux Premium vainqueurs · encore ' + left(u.until) : 'Terminé : les Lands non prises sont revenues dans le jeu.') + '</div>' + lands +
+    return '<div class="dz-card"><h3>' + T('🎁 Butin de guerre') + '</h3><div class="dz-muted">' + (open ? T('Réservé aux Premium vainqueurs · encore ') + left(u.until) : T('Terminé : les Lands non prises sont revenues dans le jeu.')) + '</div>' + lands +
       '<div class="dz-muted" style="margin-top:6px">' + (u.winners || []).map(function (w) { return w.rank + '. ' + esc(w.name); }).join(' · ') + '</div></div>';
   }
 
   function paneDuelsB() {
     var b = S.battle; if (!b || !S.duels) return topCard();
     var note = '';
-    if (S.quota != null && b.status === 'locked') note = '<div class="br-banner">Tes places : <b>' + S.used + ' / ' + S.quota + '</b><br><span class="dz-muted">' +
-      (new Date(S.now) >= new Date(b.open_all_at) ? 'Places ouvertes à tous, sans limite.' : 'Une seule par duel · ouvertes à tous le ' + day(b.open_all_at)) + '</span></div>';
-    if (S.is_captain && S.team_id === b.royal_team && b.status === 'announced') note = '<div class="br-banner">Sors les RP qui ne jouent plus avant la clôture. Personne ne peut être ajouté.</div>';
+    if (S.quota != null && b.status === 'locked') note = '<div class="br-banner">' + T('Tes places : ') + '<b>' + S.used + ' / ' + S.quota + '</b><br><span class="dz-muted">' +
+      (new Date(S.now) >= new Date(b.open_all_at) ? T('Places ouvertes à tous, sans limite.') : T('Une seule par duel · ouvertes à tous le ') + day(b.open_all_at)) + '</span></div>';
+    if (S.is_captain && S.team_id === b.royal_team && b.status === 'announced') note = '<div class="br-banner">' + T('Sors les RP qui ne jouent plus avant la clôture. Personne ne peut être ajouté.') + '</div>';
     var list = S.duels.filter(function (d) { return !d.removed || (S.is_captain && S.team_id === b.royal_team); });
     var grp = function (d) { return d.attackers.some(function (x) { return x.team_id === S.team_id; }) ? 0 : 1; };
     if (S.quota != null && b.status !== 'locked') list = list.slice().sort(function (x, y) { return grp(x) - grp(y); });
@@ -147,13 +150,13 @@
     var rows = (S.race || []).slice(0, 10).map(function (t, i) {
       return '<tr class="' + (t.team_id === S.team_id ? 'me' : '') + '"><td>' + (i + 1) + '</td><td class="t" style="color:' + esc(t.color || '#fff') + '">' + esc(t.name) + '</td><td>' + t.s_power + '</td><td>' + t.s_level + '</td><td>' + t.s_quiz + '</td><td>' + t.s_points + '</td><td class="s">' + Math.round(t.score) + '</td></tr>';
     }).join('');
-    return '<div class="dz-card"><h3>🏔️ La course au sommet</h3><table class="br-tab"><tr><th></th><th class="t">Team</th><th>Terr.</th><th>Index</th><th>Quiz</th><th>Points</th><th>Indice</th></tr>' + rows + '</table><div class="dz-muted" style="margin-top:8px">Territoire 40 % · index de la team, quiz et points 20 % chacun. Chaque note est sur 100.</div></div>';
+    return '<div class="dz-card"><h3>' + T('🏔️ La course au sommet') + '</h3><table class="br-tab"><tr><th></th><th class="t">Team</th><th>' + T('Terr.') + '</th><th>Index</th><th>Quiz</th><th>Points</th><th>' + T('Indice') + '</th></tr>' + rows + '</table><div class="dz-muted" style="margin-top:8px">' + T('Territoire 40 % · index de la team, quiz et points 20 % chacun. Chaque note est sur 100.') + '</div></div>';
   }
 
   function paneChat() {
     var lobby = !S.battle || S.battle.status === 'done', open = lobby || !started();
-    return '<div class="dz-card"><h3>💬 Chat des capitaines</h3><div class="br-chat">' + ((S.chat || []).length ? S.chat.map(function (c) { return '<div class="br-msg"><b>' + esc(c.name) + '</b> <span class="dz-muted">' + esc(c.team) + '</span><br>' + esc(c.body) + '</div>'; }).join('') : '<div class="dz-muted">Aucun message.</div>') +
-      '</div>' + (open ? '<div class="br-send"><input id="br-msg" maxlength="500" placeholder="Ton message"><button class="dz-btn green" data-br="send">Envoyer</button></div>' : '') + '<div class="dz-muted" style="margin-top:6px">' + (lobby ? 'Entre capitaines. Dès qu’une team à battre est désignée, elle n’a plus accès au chat.' : 'La team à battre ne voit pas ce chat.') + '</div></div>';
+    return '<div class="dz-card"><h3>' + T('💬 Chat des capitaines') + '</h3><div class="br-chat">' + ((S.chat || []).length ? S.chat.map(function (c) { return '<div class="br-msg"><b>' + esc(c.name) + '</b> <span class="dz-muted">' + esc(c.team) + '</span><br>' + esc(c.body) + '</div>'; }).join('') : '<div class="dz-muted">' + T('Aucun message.') + '</div>') +
+      '</div>' + (open ? '<div class="br-send"><input id="br-msg" maxlength="500" placeholder="' + T('Ton message') + '"><button class="dz-btn green" data-br="send">' + T('Envoyer') + '</button></div>' : '') + '<div class="dz-muted" style="margin-top:6px">' + (lobby ? T('Entre capitaines. Dès qu’une team à battre est désignée, elle n’a plus accès au chat.') : T('La team à battre ne voit pas ce chat.')) + '</div></div>';
   }
 
   function paneRulesB() {
@@ -165,12 +168,12 @@
       ['💰 Récompense', ['La team royale gagne : titre de Légende du mois et 96 NYX par RP qui a couru.', 'L’attaque gagne : 96 NYX par duel gagné, à partager entre les RP, et la team royale perd 6 Lands.', 'Égalité : la team royale gagne le titre et les NYX.', 'Bonus : 5 points d’écart ou plus, 120 NYX au lieu de 96.', 'Butin de guerre : les 6 meilleurs Premium vainqueurs ont 24 h pour louer l’une des 6 Lands perdues.']],
       ['🚫 Absents', ['Un RP inscrit en attaque qui ne court pas manque la Battle suivante.']]
     ];
-    return R.map(function (r) { return '<div class="rules-section"><h3>' + r[0] + '</h3><ul class="dz-rules">' + r[1].map(function (x) { return '<li>' + x + '</li>'; }).join('') + '</ul></div>'; }).join('');
+    return R.map(function (r) { return '<div class="rules-section"><h3>' + T(r[0]) + '</h3><ul class="dz-rules">' + r[1].map(function (x) { return '<li>' + T(x) + '</li>'; }).join('') + '</ul></div>'; }).join('');
   }
 
   function tile(k, emoji, label) {
     var cls = k === 'rules' ? 'glass-gold' : pane === k ? 'solid-green' : 'white';
-    return '<button class="tour-tile-btn ' + cls + '" data-br="pane" data-v="' + k + '"><span class="tour-tile-border"></span><span class="tour-tile-fill"></span><span class="tour-tile-emoji">' + emoji + '</span>' + label + '</button>';
+    return '<button class="tour-tile-btn ' + cls + '" data-br="pane" data-v="' + k + '"><span class="tour-tile-border"></span><span class="tour-tile-fill"></span><span class="tour-tile-emoji">' + emoji + '</span>' + T(label) + '</button>';
   }
 
   function demoBar() {
@@ -181,7 +184,7 @@
 
   function draw() {
     if (!HOST) return;
-    if (!S) { HOST.innerHTML = '<div class="dz-list"><div class="dz-card dz-muted">Pas de Battle pour le moment.</div></div>'; return; }
+    if (!S) { HOST.innerHTML = '<div class="dz-list"><div class="dz-card dz-muted">' + T('Pas de Battle pour le moment.') + '</div></div>'; return; }
     var sc = HOST.closest('.dz-body'), y = sc ? sc.scrollTop : 0;
     if (pane === 'chat' && !S.chat) pane = 'duels';
     var tiles = tile('duels', '⚔️', 'Duels') + tile('race', '🏔️', 'Classement') + (S.chat ? tile('chat', '💬', 'Chat') : '') + tile('rules', '📜', 'Règles');

@@ -20633,6 +20633,7 @@ async function showNyxBreakdown(){
     // détail RPC — cf. commentaires détaillés dans showWalletBreakdown).
     var txs=await fetchAllWalletTxPositive(currentUser.id, 'nyx_delta');
     var streakNyx=0, ventesNyx=0, parrainageNyx=0, achatNyx=0, autreNyx=0, collabNyx=0, cashrunNyx=0, gradeNyx=0, prizeNyx=0, premiumNyx=0;
+    var battleNyx=0;
     (txs||[]).forEach(function(tx){
       var r=tx.reason||'';
       var d=tx.nyx_delta||0;
@@ -20655,11 +20656,12 @@ async function showNyxBreakdown(){
       // Bonus Premium mensuel : voir commentaire identique dans showWalletBreakdown
       // (RPC) — pas encore distribué, ligne volontairement à 0 (2026-08-13).
       else if(/^Bonus mensuel Premium/i.test(r)) autreNyx+=d;
+      else if(/^Battle Royale/i.test(r)) battleNyx+=d;
       else if(/^Achat NYX/i.test(r) || /^IAP NYX/i.test(r) || /^Pack NYX/i.test(r)) achatNyx+=d;
       // "Remboursement ..." (2026-08-02) : pas de ligne dédiée, rangé avec le reste.
       else autreNyx+=d;
     });
-    var totalGagne=badgesNyx+collabNyx+streakNyx+ventesNyx+gradeNyx+prizeNyx+premiumNyx+cashrunNyx+parrainageNyx+achatNyx+autreNyx;
+    var totalGagne=badgesNyx+collabNyx+streakNyx+ventesNyx+gradeNyx+prizeNyx+premiumNyx+cashrunNyx+parrainageNyx+achatNyx+autreNyx+battleNyx;
     var w=window.__wallet||{nyx:0};
     var soldeActuel=w.nyx||0;
     var fmt=function(n){return (n||0).toLocaleString(SPEEDIX_LANG);};
@@ -20679,6 +20681,7 @@ async function showNyxBreakdown(){
       +(premiumNyx>0?line('💎',t('wallet.line.nyx.premium'),premiumNyx,'#9060f0'):'')
       +(cashrunNyx>0?line('🎰',t('wallet.line.nyx.cashrun'),cashrunNyx,'var(--gold)'):'')
       +(parrainageNyx>0?line('🤝',t('wallet.line.nyx.referral'),parrainageNyx,'#f5c842'):'')
+      +(battleNyx>0?line('👑','Battle Royale',battleNyx,'#e454ff'):'')
       +line('💳',t('wallet.line.nyx.bought'),achatNyx,'#20d0e0')
       +(autreNyx>0?line('🎁',t('wallet.line.nyx.misc'),autreNyx,'#9060f0'):'')
       +walletTotalFrame(totalGagne,'NYX','45,219,128','#2ddb80')
@@ -34603,6 +34606,7 @@ window.Tour.init = async function(){
   function popupHtml(l){
     if(!l.revealed) return `<b>❔ Case non découverte</b><br>n°${l.idx} — son contenu ne se révèle qu'à l'atterrissage`;
     if(l.status==='free') return `<b>Case libre</b><br>n°${l.idx} — disponible à la location`;
+    if(l.status==='butin') return `<b>🎁 Butin de guerre</b><br>Land réservée 24 h aux vainqueurs de la Battle Royale`;
     if(l.status==='bonus') return `<b>🎁 Case bonus</b><br>${l.bonusText}`;
     if(l.status==='event') return `<b>🎲 Case événement</b><br>${l.eventCard.text}`;
     if(l.status==='extra') return `<b>🎉 Land offerte</b><br>3 mois de loyer gratuit`;
@@ -35298,6 +35302,7 @@ window.Tour.init = async function(){
   // changent. Les étapes n'ouvrent pas de pop-up (juste le toast) : leur contenu
   // est déjà accessible via le clic sur leur hexagone doré.
   function landModalContent(land){
+    if(land.status==='butin') return { title: 'Land réservée — n°'+land.idx, sub: `🎁 Butin de guerre de la Battle Royale : réservée 24 h aux vainqueurs.`, btns: `<button class="tour-btn" onclick="Tour.closeRentModal()">OK</button>` };
     if(land.status==='free'){
       // ⚠️ Remis en place (2026-08-04, signalé par l'user — "cette notion a l'air
       // d'avoir complètement disparu") : le prorata du mois en cours (160 RPC/jour
@@ -37512,8 +37517,8 @@ window.Tour.init = async function(){
 
 </script>
 <script src="duels/duels-map.js?v=52"></script>
-<script src="duels/duels-i18n.js?v=23"></script>
-<script src="duels/battle.js?v=29"></script>
+<script src="duels/duels-i18n.js?v=24"></script>
+<script src="duels/battle.js?v=30"></script>
 <script src="duels/duels-app.js?v=74"></script>
 </body>
 </html>
