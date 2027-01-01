@@ -17,6 +17,7 @@ CREATE TABLE IF NOT EXISTS battle_chat (
   body text NOT NULL CHECK (char_length(body) BETWEEN 1 AND 500), created_at timestamptz NOT NULL DEFAULT now());
 -- RP inscrit qui n'a pas couru : manque la Battle suivante.
 CREATE TABLE IF NOT EXISTS battle_bans (player_id uuid, missed_battle bigint REFERENCES battle_royale ON DELETE CASCADE, PRIMARY KEY (player_id, missed_battle));
+ALTER TABLE battle_chat ADD COLUMN IF NOT EXISTS reply_to_id bigint REFERENCES battle_chat ON DELETE SET NULL;
 ALTER TABLE battle_royale ENABLE ROW LEVEL SECURITY;
 ALTER TABLE battle_royals ENABLE ROW LEVEL SECURITY;
 ALTER TABLE battle_places ENABLE ROW LEVEL SECURITY;
@@ -170,13 +171,42 @@ LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
     AND CASE WHEN p_battle IS NULL THEN NOT EXISTS (SELECT 1 FROM battle_royale WHERE status <> 'done')
              ELSE _team_of(auth.uid()) <> (SELECT royal_team FROM battle_royale WHERE id = p_battle) END, false)
 $$;
-CREATE OR REPLACE FUNCTION public.battle_chat_post(p_battle bigint, p_body text) RETURNS jsonb
+DROP FUNCTION IF EXISTS public.battle_chat_post(bigint, text);
+CREATE OR REPLACE FUNCTION public.battle_chat_post(p_battle bigint, p_body text, p_reply bigint DEFAULT NULL) RETURNS jsonb
 LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
 BEGIN
   IF NOT coalesce(_battle_chat_ok(p_battle), false) THEN RETURN jsonb_build_object('ok', false, 'error', 'reserve_capitaines'); END IF;
   IF _battle_now() >= (SELECT start_at FROM battle_royale WHERE id = p_battle) THEN RETURN jsonb_build_object('ok', false, 'error', 'chat_ferme'); END IF;
   IF char_length(btrim(coalesce(p_body, ''))) NOT BETWEEN 1 AND 500 THEN RETURN jsonb_build_object('ok', false, 'error', 'message_invalide'); END IF;
-  INSERT INTO battle_chat (battle_id, author_id, team_id, body) VALUES (p_battle, auth.uid(), _team_of(auth.uid()), btrim(p_body));
+  -- La réponse doit citer un message du même salon.
+  INSERT INTO battle_chat (battle_id, author_id, team_id, body, reply_to_id) VALUES (p_battle, auth.uid(), _team_of(auth.uid()), btrim(p_body),
+    (SELECT id FROM battle_chat WHERE id = p_reply AND battle_id IS NOT DISTINCT FROM p_battle));
+  RETURN jsonb_build_object('ok', true);
+END $$;
+
+-- Les 50 derniers messages d'un salon, du plus ancien au plus récent.
+CREATE OR REPLACE FUNCTION public._battle_chat_json(p_battle bigint) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT coalesce(jsonb_agg(jsonb_build_object('id', c.id, 'mine', c.author_id = auth.uid(), 'name', p.username, 'avatar', p.avatar,
+      'team', t.name, 'body', c.body, 'at', c.created_at,
+      'reply', (SELECT jsonb_build_object('id', r.id, 'name', pr.username, 'body', r.body) FROM battle_chat r JOIN players pr ON pr.id = r.author_id WHERE r.id = c.reply_to_id)) ORDER BY c.id), '[]'::jsonb)
+  FROM (SELECT * FROM battle_chat WHERE battle_id IS NOT DISTINCT FROM p_battle ORDER BY id DESC LIMIT 50) c
+  JOIN players p ON p.id = c.author_id LEFT JOIN teams t ON t.id = c.team_id
+$$;
+
+-- Rafraîchissement du chat seul (toutes les 3 s, sans recalculer tout l'écran).
+CREATE OR REPLACE FUNCTION public.battle_chat_list(p_battle bigint) RETURNS jsonb
+LANGUAGE sql STABLE SECURITY DEFINER SET search_path TO 'public' AS $$
+  SELECT CASE WHEN coalesce(_battle_chat_ok(p_battle), false) THEN jsonb_build_object('ok', true, 'chat', _battle_chat_json(p_battle))
+              ELSE jsonb_build_object('ok', false) END
+$$;
+
+-- Supprimer : l'auteur ou l'admin.
+CREATE OR REPLACE FUNCTION public.battle_chat_delete(p_id bigint) RETURNS jsonb
+LANGUAGE plpgsql SECURITY DEFINER SET search_path TO 'public' AS $$
+BEGIN
+  DELETE FROM battle_chat WHERE id = p_id AND (author_id = auth.uid() OR auth.uid() = '0cba7ec2-3d9d-4b08-9b51-280aa0c05a28'); -- admin (ADMIN_UID de l'appli)
+  IF NOT FOUND THEN RETURN jsonb_build_object('ok', false, 'error', 'Action impossible'); END IF;
   RETURN jsonb_build_object('ok', true);
 END $$;
 
@@ -352,8 +382,7 @@ BEGIN
   v_out := jsonb_build_object('enabled', true, 'now', v_now, 'team_id', v_team, 'is_captain', v_cap,
     'race', (SELECT jsonb_agg(to_jsonb(x) || jsonb_build_object('color', tc.color) ORDER BY x.score DESC, x.power DESC) FROM _battle_ranking(_battle_month_start(v_now), least(v_now, _battle_month_start(v_now) + interval '15 days')) x JOIN teams tc ON tc.id = x.team_id));
   IF coalesce(_battle_chat_ok(NULL), false) THEN
-    v_lobby := jsonb_build_object('chat', (SELECT coalesce(jsonb_agg(jsonb_build_object('name', p.username, 'team', t.name, 'body', c.body, 'at', c.created_at) ORDER BY c.id), '[]'::jsonb)
-      FROM battle_chat c JOIN players p ON p.id = c.author_id LEFT JOIN teams t ON t.id = c.team_id WHERE c.battle_id IS NULL));
+    v_lobby := jsonb_build_object('chat', _battle_chat_json(NULL));
   END IF;
   IF b.id IS NULL THEN RETURN v_out || v_lobby; END IF;
   -- La phase suit l'heure, sans attendre le passage du cron.
@@ -373,8 +402,7 @@ BEGIN
       'used', (SELECT count(*) FROM battle_places WHERE battle_id = b.id AND team_id = v_team),
       'squad', (SELECT coalesce(jsonb_agg(jsonb_build_object('id', a.player_id, 'name', p.username, 'idx', a.idx, 'placed', a.placed, 'active', a.active) ORDER BY a.idx DESC), '[]'::jsonb)
                   FROM _battle_attackers(b.id) a JOIN players p ON p.id = a.player_id WHERE a.team_id = v_team),
-      'chat', (SELECT coalesce(jsonb_agg(jsonb_build_object('name', p.username, 'team', t.name, 'body', c.body, 'at', c.created_at) ORDER BY c.id), '[]'::jsonb)
-                 FROM battle_chat c JOIN players p ON p.id = c.author_id LEFT JOIN teams t ON t.id = c.team_id WHERE c.battle_id = b.id));
+      'chat', _battle_chat_json(b.id));
   END IF;
   IF EXISTS (SELECT 1 FROM battle_butin WHERE battle_id = b.id) THEN
     v_out := v_out || jsonb_build_object('butin', jsonb_build_object(
@@ -387,12 +415,12 @@ BEGIN
 END $$;
 
 REVOKE EXECUTE ON FUNCTION _battle_ranking(timestamptz, timestamptz), _battle_attackers(bigint), _battle_quota(bigint, uuid),
-  _battle_duels(bigint), _battle_nyx(uuid, integer), _battle_start(bigint), _battle_chat_ok(bigint), _battle_butin_release(),
+  _battle_duels(bigint), _battle_nyx(uuid, integer), _battle_start(bigint), _battle_chat_ok(bigint), _battle_chat_json(bigint), _battle_butin_release(),
   battle_tick(), battle_announce(timestamptz), battle_resolve(bigint) FROM PUBLIC, anon, authenticated;
 GRANT EXECUTE ON FUNCTION battle_state(), battle_place(bigint, uuid, uuid), battle_unplace(bigint, uuid),
-  battle_remove_royal(bigint, uuid, boolean), battle_chat_post(bigint, text), battle_claim_land(bigint, integer) TO authenticated;
+  battle_remove_royal(bigint, uuid, boolean), battle_chat_post(bigint, text, bigint), battle_chat_list(bigint), battle_chat_delete(bigint), battle_claim_land(bigint, integer) TO authenticated;
 REVOKE EXECUTE ON FUNCTION battle_state(), battle_place(bigint, uuid, uuid), battle_unplace(bigint, uuid),
-  battle_remove_royal(bigint, uuid, boolean), battle_chat_post(bigint, text), battle_claim_land(bigint, integer) FROM PUBLIC, anon;
+  battle_remove_royal(bigint, uuid, boolean), battle_chat_post(bigint, text, bigint), battle_chat_list(bigint), battle_chat_delete(bigint), battle_claim_land(bigint, integer) FROM PUBLIC, anon;
 
 -- aides internes : appelées seulement par les fonctions ci-dessus
 REVOKE EXECUTE ON FUNCTION _battle_now(), _battle_month_start(timestamptz) FROM PUBLIC, anon, authenticated;

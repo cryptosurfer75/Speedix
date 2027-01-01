@@ -1,7 +1,7 @@
 /* BATTLE ROYALE — affichage seulement. Toutes les règles sont dans la base (16_battle_royale.sql) :
-   l'écran lit battle_state() et appelle battle_place / battle_unplace / battle_remove_royal / battle_chat_post. */
+   l'écran lit battle_state() et appelle battle_place / battle_unplace / battle_remove_royal / battle_chat_post / _list / _delete. */
 (function () {
-  var S = null, HOST = null, picking = null, pane = 'duels', DEMO = null, demoView = 'place_adverse';
+  var replyTo = null, menuId = null, S = null, HOST = null, picking = null, pane = 'duels', DEMO = null, demoView = 'place_adverse';
   var LOCAL = location.hostname === 'localhost' || location.hostname === '127.0.0.1';
   var ERR = { placements_fermes: 'Les placements sont fermés.', pas_capitaine: 'Réservé au capitaine.', rp_non_eligible: 'Ce RP ne peut pas participer.',
     deja_place: 'Ce RP est déjà placé.', duel_indisponible: 'Ce duel n’est plus disponible.', duel_complet: 'Ce duel a déjà 4 attaquants.',
@@ -44,7 +44,7 @@
       S.duels.forEach(function (x) { x.attackers = x.attackers.filter(function (y) { return y.id !== a.p_attacker; }); });
       var s = S.squad.find(function (x) { return x.id === a.p_attacker; }); if (s) s.placed = false; S.used--;
     } else if (fn === 'battle_remove_royal') { S.duels.find(function (x) { return x.royal_id === a.p_player; }).removed = a.p_removed; }
-    else if (fn === 'battle_chat_post') { S.chat.push({ name: 'Moi', team: 'Ma team', body: a.p_body }); }
+    
     return { ok: true };
   }
   async function act(fn, args) {
@@ -153,11 +153,81 @@
     return '<div class="dz-card"><h3>' + T('🏔️ La course au sommet') + '</h3><table class="br-tab"><tr><th></th><th class="t">Team</th><th>' + T('Terr.') + '</th><th>Index</th><th>Quiz</th><th>Points</th><th>' + T('Indice') + '</th></tr>' + rows + '</table><div class="dz-muted" style="margin-top:8px">' + T('Territoire 40 % · index de la team, quiz et points 20 % chacun. Chaque note est sur 100.') + '</div></div>';
   }
 
-  function paneChat() {
-    var lobby = !S.battle || S.battle.status === 'done', open = lobby || !started();
-    return '<div class="dz-card"><h3>' + T('💬 Chat des capitaines') + '</h3><div class="br-chat">' + ((S.chat || []).length ? S.chat.map(function (c) { return '<div class="br-msg"><b>' + esc(c.name) + '</b> <span class="dz-muted">' + esc(c.team) + '</span><br>' + esc(c.body) + '</div>'; }).join('') : '<div class="dz-muted">' + T('Aucun message.') + '</div>') +
-      '</div>' + (open ? '<div class="br-send"><input id="br-msg" maxlength="500" placeholder="' + T('Ton message') + '"><button class="dz-btn green" data-br="send">' + T('Envoyer') + '</button></div>' : '') + '<div class="dz-muted" style="margin-top:6px">' + (lobby ? T('Entre capitaines. Dès qu’une team à battre est désignée, elle n’a plus accès au chat.') : T('La team à battre ne voit pas ce chat.')) + '</div></div>';
+  /* ---------- chat : même structure que les chats Team et Général (bulles, répondre, supprimer, sondage 3 s) ---------- */
+  function lobbyRoom() { return !S.battle || S.battle.status === 'done'; }
+  function room() { return lobbyRoom() ? null : S.battle.id; }
+  function admin() { return typeof isAdmin === 'function' && isAdmin(); }
+  function msgById(id) { return (S.chat || []).find(function (c) { return String(c.id) === String(id); }); }
+
+  function msgHtml(c) {
+    var me = !!c.mine, d = c.at ? new Date(c.at) : null;
+    var when = d ? d.toLocaleDateString(LOC(), { day: '2-digit', month: '2-digit' }) + ' ' + d.toLocaleTimeString(LOC(), { hour: '2-digit', minute: '2-digit' }) : '';
+    var av = c.avatar ? '<img class="br-av" src="' + esc(c.avatar) + '" alt="">' : '<div class="br-av">' + esc(String(c.name || '?').charAt(0).toUpperCase()) + '</div>';
+    var quote = c.reply ? '<div class="br-quote" data-br="goto" data-id="' + esc(c.reply.id) + '"><b>' + esc(c.reply.name) + '</b><span>' + esc(c.reply.body) + '</span></div>' : '';
+    var menu = '<div class="br-menu"' + (menuId === String(c.id) ? '' : ' hidden') + '><div data-br="reply" data-id="' + esc(c.id) + '">↩ ' + T('Répondre') + '</div>' +
+      (me || admin() ? '<div class="del" data-br="del" data-id="' + esc(c.id) + '">🗑 ' + T('Supprimer') + '</div>' : '') + '</div>';
+    return '<div class="br-msg' + (me ? ' me' : '') + '" id="br-m-' + esc(c.id) + '">' + av + '<div class="br-bubble"><div class="br-meta"><b>' + esc(c.name) + '</b><small>' + when + '</small>' +
+      '<span class="br-opt" data-br="menu" data-id="' + esc(c.id) + '">⌄' + menu + '</span></div>' + (c.team ? '<div class="br-team">' + esc(c.team) + '</div>' : '') + quote +
+      '<div class="br-text">' + esc(c.body) + '</div></div></div>';
   }
+  function msgsHtml() {
+    return (S.chat || []).length ? S.chat.map(msgHtml).join('') : '<div class="br-empty">' + T('Aucun message.') + '</div>';
+  }
+  function paneChat() {
+    var lobby = lobbyRoom(), open = lobby || !started(), r = replyTo && msgById(replyTo);
+    return '<div class="br-chatbox"><div class="br-chat" id="br-chat">' + msgsHtml() + '</div>' +
+      (open ? '<div class="br-reply"' + (r ? '' : ' hidden') + '><div><b>↩ ' + T('Réponse à') + ' ' + esc(r ? r.name : '') + '</b><span>' + esc(r ? r.body : '') + '</span></div><i data-br="noreply">✕</i></div>' +
+        '<div class="br-send"><input id="br-msg" type="text" maxlength="' + (admin() ? 500 : 300) + '" placeholder="' + T('Ton message') + '"><button data-br="send">→</button></div>' : '') +
+      '</div><div class="dz-muted br-note">' + (lobby ? T('Entre capitaines. Dès qu’une team à battre est désignée, elle n’a plus accès au chat.') : T('La team à battre ne voit pas ce chat.')) + '</div>';
+  }
+
+  /* Seuls les messages sont redessinés : la saisie en cours et la position de lecture restent. */
+  function drawMsgs(toBottom) {
+    var el = HOST && HOST.querySelector('#br-chat'); if (!el) return;
+    var bottom = toBottom || el.scrollTop + el.clientHeight >= el.scrollHeight - 40, y = el.scrollTop;
+    el.innerHTML = msgsHtml();
+    el.scrollTop = bottom ? el.scrollHeight : y;
+  }
+  async function refreshChat(toBottom) {
+    if (!DEMO) {
+      var r = await supabaseClient.rpc('battle_chat_list', { p_battle: room() });
+      if (!r || r.error || !r.data || !r.data.ok) return;
+      if (!toBottom && JSON.stringify(r.data.chat) === JSON.stringify(S.chat)) return;
+      S.chat = r.data.chat;
+    }
+    drawMsgs(toBottom);
+  }
+  async function sendMsg() {
+    var i = HOST.querySelector('#br-msg'), body = i && i.value.trim(); if (!body) return;
+    var r = replyTo && msgById(replyTo), res = { ok: true };
+    i.value = '';
+    if (DEMO) S.chat.push({ id: Date.now(), mine: true, name: 'Moi', team: 'Ma team', body: body, at: new Date().toISOString(), reply: r ? { id: r.id, name: r.name, body: r.body } : null });
+    else { var q = await supabaseClient.rpc('battle_chat_post', { p_battle: room(), p_body: body, p_reply: r ? r.id : null }); res = q.error ? { ok: false, error: q.error.message } : q.data; }
+    if (!res || !res.ok) { i.value = body; toast(T(ERR[res && res.error] || (res && res.error) || 'Action impossible')); return; }
+    setReply(null);
+    refreshChat(true);
+  }
+  async function delMsg(id) {
+    if (DEMO) S.chat = S.chat.filter(function (c) { return String(c.id) !== id; });
+    else { var q = await supabaseClient.rpc('battle_chat_delete', { p_id: +id }); if (q.error || !q.data || !q.data.ok) toast(T('Action impossible')); }
+    if (String(replyTo) === id) setReply(null);
+    refreshChat();
+  }
+  function setReply(id) {
+    replyTo = id;
+    var box = HOST.querySelector('.br-reply'), r = id && msgById(id); if (!box) return;
+    box.hidden = !r;
+    box.querySelector('b').textContent = '↩ ' + T('Réponse à') + ' ' + (r ? r.name : '');
+    box.querySelector('span').textContent = r ? r.body : '';
+    if (r) HOST.querySelector('#br-msg').focus();
+  }
+  function goTo(id) {
+    var m = HOST.querySelector('#br-m-' + id); if (!m) return;
+    m.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    m.classList.add('flash'); setTimeout(function () { m.classList.remove('flash'); }, 900);
+  }
+  /* Sondage 3 s, seulement quand le chat est à l'écran. */
+  setInterval(function () { if (!document.hidden && pane === 'chat' && S && S.chat && !DEMO && HOST && HOST.offsetParent && HOST.querySelector('#br-chat')) refreshChat(); }, 3000);
 
   function paneRulesB() {
     var R = [
@@ -186,15 +256,21 @@
     if (!HOST) return;
     if (!S) { HOST.innerHTML = '<div class="dz-list"><div class="dz-card dz-muted">' + T('Pas de Battle pour le moment.') + '</div></div>'; return; }
     var sc = HOST.closest('.dz-body'), y = sc ? sc.scrollTop : 0;
+    var old = HOST.querySelector('#br-msg'), draft = old ? old.value : '', list = HOST.querySelector('#br-chat'), ly = list ? list.scrollTop : null;
     if (pane === 'chat' && !S.chat) pane = 'duels';
     var tiles = tile('duels', '⚔️', 'Duels') + tile('race', '🏔️', 'Classement') + (S.chat ? tile('chat', '💬', 'Chat') : '') + tile('rules', '📜', 'Règles');
     var body = pane === 'race' ? paneRace() : pane === 'chat' ? paneChat() : pane === 'rules' ? paneRulesB() : paneDuelsB();
-    HOST.innerHTML = '<div class="dz-tabs br-tabs' + (S.chat ? '' : ' br-three') + '">' + tiles + '</div><div class="dz-list' + (pane === 'rules' ? ' dz-rules-page' : '') + '">' + body + '</div>' + demoBar();
+    HOST.innerHTML = '<div class="dz-tabs br-tabs">' + tiles + '</div><div class="dz-list' + (pane === 'rules' ? ' dz-rules-page' : '') + '">' + body + '</div>' + demoBar();
     if (sc) sc.scrollTop = y;
+    var input = HOST.querySelector('#br-msg'), box = HOST.querySelector('#br-chat');
+    if (input) input.value = draft;
+    if (box) box.scrollTop = ly === null ? box.scrollHeight : ly;
   }
 
   function onClick(e) {
-    var b = e.target.closest('[data-br]'); if (!b) return;
+    var b = e.target.closest('[data-br]');
+    if (menuId && (!b || b.dataset.br !== 'menu')) { menuId = null; HOST.querySelectorAll('.br-menu').forEach(function (m) { m.hidden = true; }); }
+    if (!b) return;
     e.stopPropagation();   // les boutons Battle ne passent pas par les actions des duels
     var k = b.dataset.br;
     if (k === 'pane') { pane = b.dataset.v; picking = null; draw(); var sc = HOST.closest('.dz-body'); if (sc) sc.scrollTop = 0; }
@@ -204,11 +280,16 @@
     else if (k === 'claim') act('battle_claim_land', { p_battle: S.battle.id, p_idx: +b.dataset.idx });
     else if (k === 'unplace') act('battle_unplace', { p_battle: S.battle.id, p_attacker: b.dataset.id });
     else if (k === 'remove') act('battle_remove_royal', { p_battle: S.battle.id, p_player: b.dataset.id, p_removed: b.dataset.v === '1' });
-    else if (k === 'send') { var i = HOST.querySelector('#br-msg'); if (i && i.value.trim()) act('battle_chat_post', { p_battle: !S.battle || S.battle.status === 'done' ? null : S.battle.id, p_body: i.value.trim() }); }
+    else if (k === 'send') sendMsg();
+    else if (k === 'menu') { menuId = menuId === b.dataset.id ? null : b.dataset.id; drawMsgs(); }
+    else if (k === 'reply') setReply(b.dataset.id);
+    else if (k === 'noreply') setReply(null);
+    else if (k === 'del') delMsg(b.dataset.id);
+    else if (k === 'goto') goTo(b.dataset.id);
   }
 
   window.Battle = {
     load: load,
-    render: async function (el) { if (HOST !== el) { HOST = el; el.addEventListener('click', onClick); } await load(); draw(); }
+    render: async function (el) { if (HOST !== el) { HOST = el; el.addEventListener('click', onClick); el.addEventListener('keydown', function (e) { if (e.key === 'Enter' && e.target.id === 'br-msg') sendMsg(); }); } await load(); draw(); }
   };
 })();
