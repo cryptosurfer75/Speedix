@@ -102,9 +102,6 @@
 
 /* cagnotte de la team dans l'écran Duel (sous les tuiles) ; la pastille de la carte devient redondante */
 #dz-pot-row{padding:0 10px 4px}
-#dz-pot-row .dz-pot{border:1.5px solid #f5c842;border-radius:10px;background:#0c0f1a;padding:6px 10px;display:flex;flex-direction:column;justify-content:center;cursor:pointer}
-#dz-pot-row .dz-pot small{font:700 10px 'Space Mono',monospace;letter-spacing:1px;color:#b3a3dd}
-#dz-pot-row .dz-pot b{font:700 22px 'Rajdhani',sans-serif;color:#f5c842;line-height:1.1}
 #dz-mappot{display:none}
 #dz-tabs [data-tab="rules"]{grid-column:2}
 
@@ -316,6 +313,11 @@
 .dz-rank-row img,.dz-rank-row u{width:24px;height:24px}
 .dz-rank-scale{margin-top:8px;text-align:center;font:600 12px 'Rajdhani',sans-serif;color:#aab4d4}
 
-/* Cagnotte + Battle Royale : même grille que les tuiles du dessus, le bouton EST une tuile */
-#dz-pot-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 4px}#dz-pot-row .dz-pot{min-width:0}#dz-pot-row .dz-pot:only-child{grid-column:1 / -1}
-#dz-pot-row #dz-br-btn{min-width:0;height:100%;margin:0;font-size:14px;text-transform:uppercase;letter-spacing:.3px}
+/* Cagnotte + Battle Royale : deux tuiles identiques à celles du dessus, chacune sur une seule ligne */
+#dz-pot-row{display:grid;grid-template-columns:1fr 1fr;gap:6px;padding:0 8px 4px}#dz-pot-row>:only-child{grid-column:1 / -1}
+#dz-pot-row .tour-tile-btn{min-width:0;margin:0;font-size:14px;text-transform:uppercase;letter-spacing:.3px;white-space:nowrap}
+#dz-pot-row #dz-pot-tile{justify-content:center;gap:5px;padding-left:4px;padding-right:4px}
+#dz-pot-tile .dz-pot-lbl,#dz-pot-tile b{position:relative;z-index:1}
+#dz-pot-tile .dz-pot-lbl{font-size:12px;color:#fff}
+#dz-pot-tile b{font:700 15px 'Rajdhani',sans-serif}
+@media (max-width:340px){#dz-pot-tile .dz-pot-lbl{font-size:11px}#dz-pot-tile b{font-size:14px}}

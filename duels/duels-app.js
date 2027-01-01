@@ -110,7 +110,7 @@
   // cagnotte de la team : affichée dans l'écran Duel (clic = journal des mouvements)
   function renderPotRow() {
     var host = $('dz-pot-row'); if (!host || !S) return;
-    host.innerHTML = '<div class="dz-pot" id="dz-pot-tile" title="' + dzT('Voir les mouvements') + '"><small>💰 ' + dzT('CAGNOTTE DE LA TEAM') + '</small><b>' + fmt(S.pot) + ' RPC</b></div>' +
+    host.innerHTML = '<button class="tour-tile-btn gold" id="dz-pot-tile" title="' + dzT('Voir les mouvements') + '"><span class="tour-tile-border"></span><span class="tour-tile-fill"></span><span class="dz-pot-lbl">' + dzT('Cagnotte Team') + '</span><b>' + fmt(S.pot) + '</b></button>' +
       // Battle Royale : à côté de la cagnotte (bouton présent seulement si la base répond, ou en aperçu local)
       (BATTLE_ON ? '<button class="tour-tile-btn white" id="dz-br-btn"><span class="tour-tile-border"></span><span class="tour-tile-fill"></span><span class="tour-tile-emoji">👑</span>' + dzT('Battle Royale') + '</button>' : '');
     var br = $('dz-br-btn'); if (br) br.onclick = function () { tab = 'battle'; render(); };
